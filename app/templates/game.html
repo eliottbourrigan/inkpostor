@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}{{ g.code }} — inkpostor{% endblock %}
+{% block task %}Partie {{ g.code }}{% endblock %}
+{% block body %}
+<main id="game" class="mx-auto max-w-[520px] md:pt-6" data-code="{{ g.code }}" data-me="{{ me.id }}" data-color="{{ me.color }}" data-size="{{ game.SIZE }}">
+  <div id="panel">{% include "partials/_panel.html" %}</div>
+  <canvas id="canvas" class="canvas" width="{{ game.SIZE }}" height="{{ game.SIZE }}" aria-label="Dessin commun" hidden></canvas>
+</main>
+{% endblock %}

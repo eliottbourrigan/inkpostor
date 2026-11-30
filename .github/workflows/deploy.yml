@@ -1,0 +1,132 @@
+# Tests puis déploiement sur le VPS à chaque push sur la branche par défaut,
+# ou à la demande (onglet Actions → Deploy → Run workflow).
+#
+# Secrets du dépôt (Settings → Secrets and variables → Actions) :
+#   VPS_HOST        IP du VPS                                  (obligatoire)
+#   VPS_SSH_KEY     clé privée SSH (recommandé)          ┐ l'un
+#   VPS_PASSWORD    mot de passe SSH (à défaut de clé)   ┘ des deux
+#   VPS_USER        utilisateur SSH (défaut : root)            (optionnel)
+#   VPS_PORT        port SSH (défaut : 22)                     (optionnel)
+name: Deploy
+
+on:
+  push:
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+env:
+  DOMAIN: inkpostor.ebgn.fr
+  APP_PORT: "8060"
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --frozen
+      - run: uv run check                 # construit le CSS puis teste
+
+  deploy:
+    needs: test
+    timeout-minutes: 25
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: https://inkpostor.ebgn.fr
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v6
+      - name: Construire le CSS
+        run: uv sync --frozen && uv run css   # app.css construit en CI, envoyé avec le code
+
+      - name: Préparer SSH
+        id: ssh
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_PORT: ${{ secrets.VPS_PORT }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_PASSWORD: ${{ secrets.VPS_PASSWORD }}
+        run: |
+          if [ -z "$VPS_HOST" ]; then
+            echo "::notice::Secrets VPS_* absents : déploiement ignoré (voir l'en-tête de deploy.yml)."
+            echo "skip=1" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          ssh-keyscan -p "${VPS_PORT:-22}" -T 15 "$VPS_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+          if [ -n "$VPS_SSH_KEY" ]; then
+            # Tolère les copier-coller abîmés : retours chariot Windows, clé collée sur une ligne.
+            python3 - > ~/.ssh/deploy_key <<'PY'
+          import os, re, textwrap
+          k = os.environ["VPS_SSH_KEY"].replace("\r", "").strip()
+          m = re.match(r"(-----BEGIN [A-Z ]+-----)(.*?)(-----END [A-Z ]+-----)", k, re.S)
+          if m:
+              body = "".join(m.group(2).split())
+              k = "\n".join([m.group(1), *textwrap.wrap(body, 70), m.group(3)])
+          print(k)
+          PY
+            chmod 600 ~/.ssh/deploy_key
+            if ! ssh-keygen -y -f ~/.ssh/deploy_key >/dev/null 2>&1; then
+              echo "::error::VPS_SSH_KEY illisible. Colle la clé privée entière, lignes BEGIN/END comprises, telle qu'affichée par 'cat' (et pas la .pub)."
+              exit 1
+            fi
+            echo "SSH_CMD=ssh -i $HOME/.ssh/deploy_key -p ${VPS_PORT:-22} -o BatchMode=yes" >> "$GITHUB_ENV"
+          elif [ -n "$VPS_PASSWORD" ]; then
+            sudo apt-get install -y -qq sshpass >/dev/null
+            echo "SSH_CMD=sshpass -e ssh -p ${VPS_PORT:-22} -o PreferredAuthentications=password -o PubkeyAuthentication=no" >> "$GITHUB_ENV"
+          else
+            echo "::error::Ajoute le secret VPS_SSH_KEY (ou VPS_PASSWORD)"; exit 1
+          fi
+
+      - name: Envoyer le code
+        if: steps.ssh.outputs.skip != '1'
+        env:
+          SSHPASS: ${{ secrets.VPS_PASSWORD }}
+          TARGET: ${{ secrets.VPS_USER || 'root' }}@${{ secrets.VPS_HOST }}
+        run: |
+          RELEASE="/tmp/inkpostor-release-${GITHUB_SHA}"
+          echo "RELEASE=$RELEASE" >> "$GITHUB_ENV"
+          rsync -az --delete -e "$SSH_CMD" \
+            --exclude .git --exclude .github --exclude .venv --exclude data --exclude backups \
+            --exclude __pycache__ --exclude .pytest_cache \
+            ./ "$TARGET:$RELEASE/"
+
+      - name: Installer / mettre à jour sur le VPS
+        if: steps.ssh.outputs.skip != '1'
+        timeout-minutes: 15
+        env:
+          SSHPASS: ${{ secrets.VPS_PASSWORD }}
+          TARGET: ${{ secrets.VPS_USER || 'root' }}@${{ secrets.VPS_HOST }}
+        run: |
+          # Sonde pendant le déploiement : une requête toutes les 200 ms sur le site public.
+          # Seule la réponse de l'app compte : une page de domaine parqué répond aussi 200.
+          ( while true; do
+              R=$(curl -s --connect-timeout 3 -m 5 "https://$DOMAIN/healthz" || true)
+              if [ "$R" = '{"ok":true}' ]; then echo "$(date +%T.%3N) 200 "; else echo "$(date +%T.%3N) KO ${R:0:40}"; fi
+              sleep 0.2
+            done ) > probe.log &
+          PROBE=$!
+          $SSH_CMD "$TARGET" \
+            "SUDO=; [ \$(id -u) -eq 0 ] || SUDO='sudo -n'; \$SUDO bash $RELEASE/scripts/remote-deploy.sh --domain $DOMAIN --port $APP_PORT"
+          sleep 2; kill $PROBE || true
+          TOTAL=$(wc -l < probe.log); KO=$(grep -vc ' 200 ' probe.log || true)
+          echo "Sonde pendant le déploiement : $TOTAL requêtes, $KO en échec"
+          grep -v ' 200 ' probe.log | sed 's/^/  échec : /' || true
+          echo "::notice::Disponibilité pendant le déploiement : $((TOTAL-KO))/$TOTAL requêtes OK"
+
+      - name: Vérifier que le site répond
+        if: steps.ssh.outputs.skip != '1'
+        timeout-minutes: 4
+        run: |
+          for i in $(seq 1 12); do
+            if [ "$(curl -fsS --connect-timeout 5 -m 10 "https://$DOMAIN/healthz" || true)" = '{"ok":true}' ]; then
+              echo "✔ https://$DOMAIN est en ligne"; exit 0
+            fi
+            sleep 5
+          done
+          echo "::warning::Le service tourne sur le VPS mais https://$DOMAIN ne le sert pas encore (DNS pas encore pointé sur le VPS, ou certificat en cours)"

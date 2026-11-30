@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="{{ static('icons/apple-touch-icon.png') }}">
+  <link rel="stylesheet" href="{{ static('css/app.css') }}">
+  <script src="{{ static('vendor/htmx.min.js') }}" defer></script>
+  <script src="{{ static('js/app.js') }}" defer></script>
+  <title>{% block title %}inkpostor{% endblock %}</title>
+  <meta name="description" content="inkpostor : un trait chacun sur le même dessin, et un imposteur à démasquer.">
+  <meta name="theme-color" content="#000080">
+  <meta name="htmx-config" content='{"includeIndicatorStyles": false}'>
+  <link rel="icon" href="/favicon.ico">
+</head>
+<body class="min-h-svh pb-14">
+  {% block body %}{% endblock %}
+
+  {% from "macros.html" import dialog %}
+  {% call dialog("toast", "Erreur", "error") %}
+    <p data-msg class="py-1"></p>
+    <div class="flex justify-center mt-3"><button type="button" class="btn btn-main min-w-24" data-close>OK</button></div>
+  {% endcall %}
+
+  {# barre des tâches #}
+  <nav class="fixed inset-x-0 bottom-0 z-30 flex items-center gap-1 h-12 px-1 bg-face border-t-2 border-white pb-[env(safe-area-inset-bottom)] box-content">
+    <details class="relative group/start">
+      <summary class="btn font-bold list-none min-h-10 px-2 group-open/start:bevel-in">{{ icon("logo", 1) }} Démarrer</summary>
+      <div class="absolute bottom-12 left-0 z-40 flex win p-[4px] min-w-64">
+        <div class="w-8 bg-shadow flex items-end justify-center pb-2">
+          <span class="[writing-mode:vertical-rl] rotate-180 text-white font-bold text-xl whitespace-nowrap">ink<span class="text-face">postor</span> 98</span>
+        </div>
+        <ul class="grow py-1">
+          <li><a href="/" class="flex items-center gap-3 px-3 min-h-12 hover:bg-title hover:text-white">{{ icon("logo", 2) }} Nouvelle partie</a></li>
+          <li><a href="/#aide" class="flex items-center gap-3 px-3 min-h-12 hover:bg-title hover:text-white">{{ icon("question", 2) }} Comment jouer ?</a></li>
+          <li id="install" hidden><button type="button" class="w-full flex items-center gap-3 px-3 min-h-12 hover:bg-title hover:text-white">{{ icon("pencil", 2) }} Installer l'application</button></li>
+          <li id="install-ios" hidden class="px-3 py-2 text-[14px] border-t-2 border-shadow">Pour installer : Partager ⎙ puis « Sur l'écran d'accueil ».</li>
+        </ul>
+      </div>
+    </details>
+    <span class="btn bevel-in min-h-10 px-2 grow max-w-56 justify-start truncate font-bold bg-light">{{ icon("pencil", 1) }} {% block task %}inkpostor{% endblock %}</span>
+    <span id="clock" class="ml-auto sunken px-3 h-10 grid place-items-center">--:--</span>
+  </nav>
+</body>
+</html>

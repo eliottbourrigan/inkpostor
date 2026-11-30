@@ -1,0 +1,121 @@
+@import "tailwindcss";
+@source "../../templates";
+@source "../js";
+@source "../../icons.py";
+@source inline("bg-p{0,1,2,3,4,5,6,7}");
+
+@font-face {
+  font-family: "Pixel";
+  src: url("../fonts/pixelify.woff2") format("woff2");
+  font-weight: 400 700;
+  font-display: swap;
+}
+
+/* Windows 98 : palette système, interface au double de la taille d'origine (1 pixel 98 = 2 px) */
+@theme static {
+  --color-*: initial;
+  --color-desk: #008080;
+  --color-face: #c0c0c0;
+  --color-light: #dfdfdf;
+  --color-shadow: #808080;
+  --color-ink: #000000;
+  --color-white: #ffffff;
+  --color-title: #000080;
+  --color-sky: #1084d0;
+  --color-alert: #e00000;
+  --color-gold: #ffff00;
+  --color-wood: #ffc890;
+  --color-bsod: #0000aa;
+  --color-tip: #ffffe1;
+  /* couleurs foncées des joueurs, utilisées aussi par le canevas (app.js) */
+  --color-p0: #000080;
+  --color-p1: #800000;
+  --color-p2: #006400;
+  --color-p3: #800080;
+  --color-p4: #007070;
+  --color-p5: #6b5a00;
+  --color-p6: #a03800;
+  --color-p7: #000000;
+  --font-pixel: "Pixel", ui-monospace, monospace;
+}
+
+@utility bevel-out {
+  box-shadow: inset -2px -2px var(--color-ink), inset 2px 2px var(--color-white),
+    inset -4px -4px var(--color-shadow), inset 4px 4px var(--color-light);
+}
+@utility bevel-in {
+  box-shadow: inset -2px -2px var(--color-white), inset 2px 2px var(--color-shadow),
+    inset -4px -4px var(--color-light), inset 4px 4px var(--color-ink);
+}
+@utility sunken {
+  box-shadow: inset -2px -2px var(--color-white), inset 2px 2px var(--color-shadow);
+}
+
+@layer base {
+  html {
+    font-family: var(--font-pixel);
+    font-size: 16px;
+    line-height: 1.25;
+    color: var(--color-ink);
+    background: var(--color-desk);
+    -webkit-font-smoothing: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  ::selection { background: var(--color-title); color: var(--color-white); }
+  [hidden] { display: none !important; }
+}
+
+@layer components {
+  .win { @apply bg-face p-[6px] bevel-out; }
+  .titlebar {
+    @apply flex items-center gap-2 min-h-9 pl-2 pr-[2px] font-bold text-white select-none;
+    background: linear-gradient(90deg, var(--color-title), var(--color-sky));
+  }
+  .title-btn { @apply grid place-items-center w-8 h-7 bg-face bevel-out; }
+  .title-btn:active { @apply bevel-in; }
+
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 min-h-11 px-4 bg-face bevel-out select-none
+      cursor-pointer text-ink no-underline;
+  }
+  .btn:active:not(:disabled), .btn[aria-pressed="true"] { @apply bevel-in pt-[3px] pl-[18px] pr-[14px]; }
+  .btn[aria-pressed="true"] { background: repeating-conic-gradient(var(--color-face) 0 25%, var(--color-white) 0 50%) 0 0 / 4px 4px; }
+  .btn:focus-visible { outline: 2px dotted var(--color-ink); outline-offset: -8px; }
+  .btn:disabled { @apply text-shadow cursor-default; text-shadow: 2px 2px var(--color-white); }
+  .btn-main { box-shadow: 0 0 0 2px var(--color-ink), inset -2px -2px var(--color-ink), inset 2px 2px var(--color-white),
+    inset -4px -4px var(--color-shadow), inset 4px 4px var(--color-light); }
+
+  .field { @apply w-full min-h-11 px-3 bg-white bevel-in outline-none; }
+
+  .group { @apply relative border-2 border-shadow px-3 pt-4 pb-3 mt-3; box-shadow: 2px 2px var(--color-white), inset 2px 2px var(--color-white); }
+  .group > legend { @apply px-1 -ml-1 bg-face; }
+
+  .statusbar { @apply flex gap-1 text-[16px]; }
+  .statusbar > * { @apply sunken px-2 py-[2px] truncate; }
+
+  .swatch { @apply inline-block size-5 shrink-0 border-2 border-ink; box-shadow: 2px 2px var(--color-white); }
+
+  .check { @apply appearance-none size-6 shrink-0 bg-white bevel-in cursor-pointer; }
+  .check:checked {
+    background: var(--color-white) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' shape-rendering='crispEdges'%3E%3Cpath d='M9 3h1v2H9zM8 4h1v2H8zM7 5h1v2H7zM6 6h1v2H6zM5 7h1v2H5zM4 6h1v2H4zM3 5h1v2H3z'/%3E%3C/svg%3E") center / 100% no-repeat;
+  }
+
+  /* barre de progression Windows 98 : blocs bleus séparés */
+  .progress { @apply h-7 p-[4px] bg-white sunken; }
+  .blocks { @apply h-full; background: repeating-linear-gradient(90deg, var(--color-title) 0 14px, transparent 14px 18px); }
+
+  .menubar { @apply flex gap-4 px-2 py-1 select-none; }
+  .menubar u { text-decoration-thickness: 2px; text-underline-offset: 2px; }
+
+  .canvas { image-rendering: pixelated; touch-action: none; @apply block bg-white size-[360px] max-w-full md:size-[480px]; }
+}
+
+/* suspense du dépouillement (app.js masque [data-wait] puis montre [data-verdict]) */
+@keyframes fill { from { width: 0; } to { width: 100%; } }
+@keyframes blink { 50% { opacity: 0; } }
+@keyframes flash { 50% { background: var(--color-shadow); } }
+@media (prefers-reduced-motion: no-preference) {
+  [data-wait] .blocks { animation: fill 2.2s steps(12) both; }
+  .blink { animation: blink 1s steps(1) infinite; }
+  .my-turn .titlebar { animation: flash 0.6s steps(1) 4; }
+}
