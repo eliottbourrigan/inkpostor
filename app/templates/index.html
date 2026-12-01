@@ -2,51 +2,42 @@
 {% from "macros.html" import window %}
 {% block title %}{% if code %}Rejoindre {{ code }} — {% endif %}inkpostor{% endblock %}
 {% block body %}
-<main class="mx-auto max-w-md md:pt-10 flex flex-col gap-3">
-  {% call window("Bienvenue dans inkpostor", "logo", body="p-3 flex flex-col gap-3") %}
-    <div class="flex items-center gap-4 py-2">
-      {{ icon("logo", 5) }}
-      <div>
-        <h1 class="text-4xl font-bold text-title leading-none">inkpostor</h1>
-        <p class="mt-1">Un trait chacun. Un imposteur parmi vous.</p>
-      </div>
+{% call window("inkpostor", "logo", "m-auto w-[calc(100%-16px)] max-w-[460px] shadow-[4px_4px_0_var(--color-ink)]", body="p-3 flex flex-col gap-3", help=True) %}
+  <div class="flex items-center gap-4 py-1">
+    {{ icon("logo", 5) }}
+    <div>
+      <h1 class="text-huge font-bold text-title leading-none">inkpostor</h1>
+      <p class="mt-1">Un trait chacun.<br>Un imposteur parmi vous.</p>
     </div>
+  </div>
 
-    {% if error %}
-    <div role="alert" class="flex items-center gap-3 bg-white sunken p-3">{{ icon("error", 2) }}<p>{{ error }}</p></div>
+  {% if error %}
+  <div role="alert" class="flex items-center gap-3 bg-white sunken p-3">{{ icon("error", 2) }}<p>{{ error }}</p></div>
+  {% endif %}
+
+  <form method="post" action="{{ '/join' if code else '/create' }}" class="flex flex-col gap-3">
+    <label class="flex flex-col gap-1">
+      <span><u>P</u>seudo :</span>
+      <input class="field" name="name" value="{{ name }}" maxlength="{{ game.NAME_MAX }}" autocomplete="nickname" required>
+    </label>
+
+    {% if code %}
+      <input type="hidden" name="code" value="{{ code }}">
+      <p class="flex items-center gap-2">{{ icon("info", 1) }} Tu rejoins la partie <b class="text-title tracking-widest">{{ code }}</b>.</p>
+      <button class="btn btn-main font-bold">Rejoindre la partie</button>
+      <a href="/" class="btn">Créer ma propre partie</a>
+    {% else %}
+      <button class="btn btn-main font-bold">Créer une partie</button>
+      <fieldset class="group flex flex-col gap-2">
+        <legend>Rejoindre une partie</legend>
+        <label class="flex flex-col gap-1">
+          <span><u>C</u>ode de la partie :</span>
+          <input class="field uppercase tracking-[0.3em] text-big" name="code" maxlength="{{ game.CODE_LEN }}" placeholder="ABC234"
+                 autocapitalize="characters" autocomplete="off" spellcheck="false">
+        </label>
+        <button class="btn" formaction="/join">Rejoindre</button>
+      </fieldset>
     {% endif %}
-
-    <form method="post" action="{{ '/join' if code else '/create' }}" class="flex flex-col gap-3">
-      <label class="flex flex-col gap-1">
-        <span><u>P</u>seudo :</span>
-        <input class="field" name="name" value="{{ name }}" maxlength="{{ game.NAME_MAX }}" autocomplete="nickname" required {% if not name or error %}autofocus{% endif %}>
-      </label>
-
-      {% if code %}
-        <input type="hidden" name="code" value="{{ code }}">
-        <p class="flex items-center gap-2">{{ icon("info", 1) }} Tu rejoins la partie <b class="text-title tracking-widest">{{ code }}</b>.</p>
-        <button class="btn btn-main font-bold">Rejoindre la partie</button>
-        <a href="/" class="btn">Créer ma propre partie</a>
-      {% else %}
-        <button class="btn btn-main font-bold">Créer une partie</button>
-        <fieldset class="group flex flex-col gap-2">
-          <legend>Rejoindre une partie</legend>
-          <label class="flex flex-col gap-1">
-            <span><u>C</u>ode de la partie :</span>
-            <input class="field uppercase tracking-[0.3em] text-xl" name="code" maxlength="{{ game.CODE_LEN }}" placeholder="ABC123"
-                   autocapitalize="characters" autocomplete="off" spellcheck="false" inputmode="text">
-          </label>
-          <button class="btn" formaction="/join">Rejoindre</button>
-        </fieldset>
-      {% endif %}
-    </form>
-  {% endcall %}
-
-  {% call window("Comment jouer ?", "question", id="aide", body="p-3 flex flex-col gap-2 bg-white sunken m-1") %}
-    <p><b>1.</b> Crée une partie et partage son code : de {{ game.MIN_PLAYERS }} à {{ game.MAX_PLAYERS }} joueurs.</p>
-    <p><b>2.</b> Tout le monde reçoit le même mot secret… sauf un : <b class="text-alert">l'imposteur</b>, qui ne connaît que le thème.</p>
-    <p><b>3.</b> Chacun son tour, trace <b>un seul trait</b> sur le dessin commun ({{ game.ROUNDS }} tours). Pas trop clair, sinon l'imposteur devine !</p>
-    <p><b>4.</b> Votez pour démasquer l'imposteur. S'il est pris, il a une dernière chance : deviner le mot.</p>
-  {% endcall %}
-</main>
+  </form>
+{% endcall %}
 {% endblock %}

@@ -13,6 +13,7 @@ CREATE TABLE IF NOT EXISTS games (
   theme TEXT, word TEXT,
   imposter_id INTEGER,
   turn INTEGER NOT NULL DEFAULT 0,              -- n° du trait en cours dans la manche
+  rounds INTEGER NOT NULL DEFAULT 2,            -- tours de dessin de la manche (+1 par vote reporté)
   accused_id INTEGER,
   guess TEXT,
   winner TEXT,                                  -- imposter | players
@@ -27,6 +28,7 @@ CREATE TABLE IF NOT EXISTS players (
   color INTEGER NOT NULL,                       -- 0..7, couleur foncée du joueur
   seat INTEGER NOT NULL DEFAULT 0,              -- ordre de passage
   vote_id INTEGER,
+  postpone INTEGER NOT NULL DEFAULT 0,          -- 1 = veut reporter le vote
   UNIQUE (game_id, token)
 );
 CREATE TABLE IF NOT EXISTS strokes (
@@ -58,6 +60,10 @@ def init() -> None:
 
 def _migrate(conn: sqlite3.Connection) -> None:
     """Migrations additives uniquement (ALTER TABLE … ADD COLUMN si absente)."""
+    for table, column, ddl in [("games", "rounds", "INTEGER NOT NULL DEFAULT 2"),
+                               ("players", "postpone", "INTEGER NOT NULL DEFAULT 0")]:
+        if column not in {r[1] for r in conn.execute(f"PRAGMA table_info({table})")}:
+            conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {ddl}")
 
 
 def get_db():

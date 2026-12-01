@@ -57,8 +57,9 @@ def state(conn, g, me) -> dict:
     return dict(
         g=g, me=me, players=players, by_id=by_id, n=len(players),
         drawer=players[g["turn"] % len(players)] if g["phase"] == "draw" else None,
-        total=game.ROUNDS * len(players), is_host=me["id"] == g["host_id"],
+        total=g["rounds"] * len(players), is_host=me["id"] == g["host_id"],
         tally={pid: votes.count(pid) for pid in by_id}, voted=len(votes),
+        postponed=sum(p["postpone"] for p in players), majority=game.majority(len(players)),
     )
 
 
@@ -71,7 +72,7 @@ def panel(conn, g, me) -> str:
 def advance(conn, g, n: int) -> None:
     """Trait suivant ; après le dernier, place au vote."""
     turn = g["turn"] + 1
-    phase = "vote" if turn >= game.ROUNDS * n else "draw"
+    phase = "vote" if turn >= g["rounds"] * n else "draw"
     conn.execute("UPDATE games SET turn = ?, phase = ? WHERE id = ?", (turn, phase, g["id"]))
 
 
@@ -86,7 +87,7 @@ def resolve(conn, g, players) -> None:
 
 def to_lobby(conn, game_id: int) -> None:
     conn.execute("DELETE FROM strokes WHERE game_id = ?", (game_id,))
-    conn.execute("UPDATE players SET vote_id = NULL WHERE game_id = ?", (game_id,))
+    conn.execute("UPDATE players SET vote_id = NULL, postpone = 0 WHERE game_id = ?", (game_id,))
     conn.execute("UPDATE games SET phase = 'lobby', turn = 0, accused_id = NULL, guess = NULL, winner = NULL "
                  "WHERE id = ?", (game_id,))
 
@@ -208,12 +209,12 @@ def start(ctx=Depends(current)):
         if order[0]["id"] == imposter["id"]:  # l'imposteur ne commence jamais : il n'aurait aucun indice
             order = order[1:] + order[:1]
         for seat, p in enumerate(order):
-            conn.execute("UPDATE players SET seat = ?, vote_id = NULL WHERE id = ?", (seat, p["id"]))
+            conn.execute("UPDATE players SET seat = ?, vote_id = NULL, postpone = 0 WHERE id = ?", (seat, p["id"]))
         theme, word = game.pick_word()
         conn.execute("DELETE FROM strokes WHERE game_id = ?", (gid,))
         conn.execute("UPDATE games SET phase = 'draw', round = round + 1, theme = ?, word = ?, imposter_id = ?, "
-                     "turn = 0, accused_id = NULL, guess = NULL, winner = NULL WHERE id = ?",
-                     (theme, word, imposter["id"], gid))
+                     "turn = 0, rounds = ?, accused_id = NULL, guess = NULL, winner = NULL WHERE id = ?",
+                     (theme, word, imposter["id"], game.ROUNDS, gid))
         touch(conn, gid)
     return Response(status_code=204)
 
@@ -250,6 +251,25 @@ def vote(target: int = Form(...), ctx=Depends(current)):
         players = players_of(conn, gid)
         if all(p["vote_id"] for p in players):
             resolve(conn, g, players)
+        touch(conn, gid)
+    return Response(status_code=204)
+
+
+@router.post("/g/{code}/postpone")
+def postpone(ctx=Depends(current)):
+    """Demande (ou retire) le report du vote ; à la majorité, chacun retrace un trait puis on revote."""
+    conn, gid, me = ctx
+    with db.transaction(conn):
+        g = locked(conn, gid)
+        if g["phase"] != "vote":
+            raise HTTPException(409, "Le vote est clos.")
+        if g["rounds"] >= game.MAX_ROUNDS:
+            raise HTTPException(409, "Plus de report possible : il faut voter !")
+        conn.execute("UPDATE players SET postpone = 1 - postpone WHERE id = ?", (me["id"],))
+        players = players_of(conn, gid)
+        if sum(p["postpone"] for p in players) >= game.majority(len(players)):
+            conn.execute("UPDATE players SET vote_id = NULL, postpone = 0 WHERE game_id = ?", (gid,))
+            conn.execute("UPDATE games SET phase = 'draw', rounds = rounds + 1 WHERE id = ?", (gid,))
         touch(conn, gid)
     return Response(status_code=204)
 

@@ -53,7 +53,8 @@ def seats(code):
 
 
 def draw_all(code, clients):
-    for i in range(game.ROUNDS * len(clients)):
+    g = state(code)
+    for i in range(g["turn"], g["rounds"] * len(clients)):
         pid = seats(code)[i % len(clients)]
         assert clients[pid].post(f"/g/{code}/stroke", json={"points": [[i, i], [i + 1, i]]}).status_code == 204
 
@@ -228,11 +229,11 @@ def test_websocket_pushes_state(table):
     c = clients[first]
     with c.websocket_connect(f"/g/{code}/ws") as ws:
         m = ws.receive_json()
-        assert m["reset"] and m["strokes"] == [] and "Trait 1/6" in m["html"]
+        assert m["reset"] and m["strokes"] == [] and "1/6</span>" in m["html"]
         c.post(f"/g/{code}/stroke", json={"points": [[2, 3]]})
         m = ws.receive_json()
         assert not m["reset"] and m["strokes"][0]["pts"] == [[2, 3]] and m["strokes"][0]["p"] == first
-        assert "Trait 2/6" in m["html"]
+        assert "2/6</span>" in m["html"]
 
 
 def test_websocket_refused(client, make_client):
@@ -251,5 +252,34 @@ def test_infra(client, tmp_path):
     m = client.get("/manifest.webmanifest")
     assert m.status_code == 200 and m.json()["name"] == "inkpostor"
     assert client.get("/sw.js").headers["content-type"].startswith("text/javascript")
-    assert client.get("/static/fonts/pixelify.woff2?v=1").headers["cache-control"].endswith("immutable")
+    assert client.get("/static/fonts/ms-sans-serif.woff2?v=1").headers["cache-control"].endswith("immutable")
     assert client.get("/nope").status_code == 404
+
+
+def test_postpone_vote(table):
+    code, clients = table
+    draw_all(code, clients)
+    ids = list(clients)
+    target = ids[1]
+    clients[ids[0]].post(f"/g/{code}/vote", data={"target": target})
+    assert clients[ids[0]].post(f"/g/{code}/postpone").status_code == 204
+    assert clients[ids[0]].post(f"/g/{code}/postpone").status_code == 204  # change d'avis
+    assert row("SELECT SUM(postpone) FROM players")[0] == 0
+    clients[ids[0]].post(f"/g/{code}/postpone")
+    assert "Reporter le vote (1/2)" in clients[ids[1]].get(f"/g/{code}").text
+    clients[ids[1]].post(f"/g/{code}/postpone")  # 2 sur 3 : majorité
+    g = state(code)
+    assert g["phase"] == "draw" and g["rounds"] == game.ROUNDS + 1 and g["turn"] == game.ROUNDS * 3
+    assert row("SELECT COUNT(*) FROM players WHERE vote_id IS NOT NULL OR postpone = 1")[0] == 0
+    draw_all(code, clients)
+    assert state(code)["phase"] == "vote"
+
+
+def test_postpone_refused(table):
+    code, clients = table
+    first = next(iter(clients.values()))
+    assert first.post(f"/g/{code}/postpone").status_code == 409  # pas pendant le dessin
+    conn = db.connect()
+    conn.execute("UPDATE games SET phase = 'vote', rounds = ?", (game.MAX_ROUNDS,))
+    conn.close()
+    assert first.post(f"/g/{code}/postpone").status_code == 409

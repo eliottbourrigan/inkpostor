@@ -16,7 +16,10 @@ uv run check    # css + tests
    Chaque joueur a sa couleur foncée ; à la fin, les **calques** isolent qui a dessiné quoi.
 4. Vote : jauge de suspicion en direct, on peut changer d'avis jusqu'au dernier vote.
    Le plus désigné est l'imposteur → il a une dernière chance de deviner le mot. Sinon (ou égalité) : écran bleu, l'imposteur gagne.
-5. L'hôte peut passer un joueur absent, clore le vote, relancer une manche.
+   « Reporter le vote » : si la majorité le demande, chacun retrace un trait puis on revote (jusqu'à 4 tours).
+5. Menus de Paint : Fichier (enregistrer le dessin, quitter), Édition (hôte : passer un absent, clore le vote,
+   nouvelle manche), Affichage (mon mot, tous les joueurs), ? (règles). La palette du bas = les joueurs :
+   un clic masque/montre leurs traits. Le bouton « _ » d'une boîte la réduit dans la barre des tâches.
 
 ## Fonctionnement
 
@@ -26,7 +29,8 @@ uv run check    # css + tests
   Les actions passent par HTMX (`hx-post`), les traits par `POST /g/<code>/stroke` (JSON).
 - Une partie est supprimée quand le dernier joueur la quitte, ou après 15 min sans action
   (`INKPOSTOR_IDLE_MINUTES`), vérifié à chaque requête (pas de tâche planifiée).
-- Police : Pixelify Sans (OFL), `app/static/fonts/`.
+- Police : Pixelated MS Sans Serif (CC BY-SA, via 98.css), `app/static/fonts/` ; affichée ×1,5 (16,5 px).
+- Mobile : une seule fenêtre plein écran, jamais de défilement ; les boîtes se superposent au bas du dessin.
 
 ## Mise en ligne
 

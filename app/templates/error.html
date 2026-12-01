@@ -2,13 +2,13 @@
 {% from "macros.html" import window %}
 {% block title %}Erreur — inkpostor{% endblock %}
 {% block body %}
-<main class="min-h-[80svh] grid place-items-center p-3">
-  {% call window("inkpostor", None, "w-full max-w-sm", close="/", body="p-3") %}
+<div class="m-auto w-full max-w-sm p-3">
+  {% call window("inkpostor", None, "shadow-[4px_4px_0_var(--color-ink)]", close="/", body="p-3") %}
     <div class="flex gap-4 items-start">
       {{ icon("error", 2) }}
       <p class="pt-1">{{ message }}</p>
     </div>
-    <div class="flex justify-center mt-4"><a href="/" class="btn btn-main min-w-24">OK</a></div>
+    <div class="flex justify-center mt-4"><a href="/" class="btn btn-main min-w-28">OK</a></div>
   {% endcall %}
-</main>
+</div>
 {% endblock %}

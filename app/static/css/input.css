@@ -4,12 +4,9 @@
 @source "../../icons.py";
 @source inline("bg-p{0,1,2,3,4,5,6,7}");
 
-@font-face {
-  font-family: "Pixel";
-  src: url("../fonts/pixelify.woff2") format("woff2");
-  font-weight: 400 700;
-  font-display: swap;
-}
+/* MS Sans Serif pixelisée (98.css, CC BY-SA) : dessinée pour 11 px, affichée ×1,5 / ×2 / ×3 */
+@font-face { font-family: "MS Sans Serif"; src: url("../fonts/ms-sans-serif.woff2") format("woff2"); font-weight: 400; font-display: block; }
+@font-face { font-family: "MS Sans Serif"; src: url("../fonts/ms-sans-serif-bold.woff2") format("woff2"); font-weight: 700; font-display: block; }
 
 /* Windows 98 : palette système, interface au double de la taille d'origine (1 pixel 98 = 2 px) */
 @theme static {
@@ -26,7 +23,6 @@
   --color-gold: #ffff00;
   --color-wood: #ffc890;
   --color-bsod: #0000aa;
-  --color-tip: #ffffe1;
   /* couleurs foncées des joueurs, utilisées aussi par le canevas (app.js) */
   --color-p0: #000080;
   --color-p1: #800000;
@@ -36,7 +32,11 @@
   --color-p5: #6b5a00;
   --color-p6: #a03800;
   --color-p7: #000000;
-  --font-pixel: "Pixel", ui-monospace, monospace;
+  --font-ms: "MS Sans Serif", Tahoma, Arial, sans-serif;
+  --text-*: initial;
+  --text-ui: 16.5px;
+  --text-big: 22px;
+  --text-huge: 33px;
 }
 
 @utility bevel-out {
@@ -53,16 +53,19 @@
 
 @layer base {
   html {
-    font-family: var(--font-pixel);
-    font-size: 16px;
-    line-height: 1.25;
+    font-family: var(--font-ms);
+    font-size: var(--text-ui);
+    line-height: 1.33;
     color: var(--color-ink);
     background: var(--color-desk);
     -webkit-font-smoothing: none;
     -webkit-tap-highlight-color: transparent;
+    overscroll-behavior: none;
   }
   ::selection { background: var(--color-title); color: var(--color-white); }
   [hidden] { display: none !important; }
+  summary { list-style: none; }
+  summary::-webkit-details-marker { display: none; }
 }
 
 @layer components {
@@ -71,7 +74,7 @@
     @apply flex items-center gap-2 min-h-9 pl-2 pr-[2px] font-bold text-white select-none;
     background: linear-gradient(90deg, var(--color-title), var(--color-sky));
   }
-  .title-btn { @apply grid place-items-center w-8 h-7 bg-face bevel-out; }
+  .title-btn { @apply grid place-items-center w-9 h-8 bg-face bevel-out text-ink font-bold cursor-pointer; }
   .title-btn:active { @apply bevel-in; }
 
   .btn {
@@ -87,30 +90,41 @@
 
   .field { @apply w-full min-h-11 px-3 bg-white bevel-in outline-none; }
 
-  .group { @apply relative border-2 border-shadow px-3 pt-4 pb-3 mt-3; box-shadow: 2px 2px var(--color-white), inset 2px 2px var(--color-white); }
+  .group { @apply relative border-2 border-shadow px-3 pt-3 pb-3 mt-2; box-shadow: 2px 2px var(--color-white), inset 2px 2px var(--color-white); }
   .group > legend { @apply px-1 -ml-1 bg-face; }
 
-  .statusbar { @apply flex gap-1 text-[16px]; }
+  .statusbar { @apply flex gap-1 pt-1; }
   .statusbar > * { @apply sunken px-2 py-[2px] truncate; }
 
   .swatch { @apply inline-block size-5 shrink-0 border-2 border-ink; box-shadow: 2px 2px var(--color-white); }
-
-  .check { @apply appearance-none size-6 shrink-0 bg-white bevel-in cursor-pointer; }
-  .check:checked {
-    background: var(--color-white) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' shape-rendering='crispEdges'%3E%3Cpath d='M9 3h1v2H9zM8 4h1v2H8zM7 5h1v2H7zM6 6h1v2H6zM5 7h1v2H5zM4 6h1v2H4zM3 5h1v2H3z'/%3E%3C/svg%3E") center / 100% no-repeat;
-  }
 
   /* barre de progression Windows 98 : blocs bleus séparés */
   .progress { @apply h-7 p-[4px] bg-white sunken; }
   .blocks { @apply h-full; background: repeating-linear-gradient(90deg, var(--color-title) 0 14px, transparent 14px 18px); }
 
-  .menubar { @apply flex gap-4 px-2 py-1 select-none; }
+  /* menus déroulants de Paint (Fichier, Édition…) */
+  .menubar { @apply relative z-30 flex select-none; }
   .menubar u { text-decoration-thickness: 2px; text-underline-offset: 2px; }
+  .menu > summary { @apply flex items-center px-3 min-h-9 cursor-pointer; }
+  .menu[open] > summary { @apply sunken; }
+  .menu-list { @apply absolute mt-[2px] min-w-64 max-w-[calc(100vw-16px)] bg-face bevel-out p-[5px] flex flex-col; }
+  .menu-list > * { @apply flex items-center gap-2 px-6 min-h-11 text-left cursor-pointer; }
+  .menu-list > :hover:not(:disabled) { @apply bg-title text-white; }
+  .menu-list > :disabled { @apply text-shadow cursor-default; text-shadow: 2px 2px var(--color-white); }
+  .menu-list > hr { @apply min-h-0 p-0 my-1 border-t-2 border-shadow border-b-2 border-b-white; }
 
-  .canvas { image-rendering: pixelated; touch-action: none; @apply block bg-white size-[360px] max-w-full md:size-[480px]; }
+  /* zone de travail grise de Paint : le canevas en haut à gauche, les boîtes par-dessus en bas */
+  .workspace { @apply relative flex-1 min-h-0 bg-shadow bevel-in p-[6px]; container-type: size; }
+  .canvas { @apply block bg-white; image-rendering: pixelated; touch-action: none; width: min(100cqw, 100cqh); height: min(100cqw, 100cqh); }
+  @media (width >= 48rem) { .canvas { width: min(100cqw, 100cqh, 480px); height: min(100cqw, 100cqh, 480px); } }
+  .dock { @apply absolute z-20 left-[6px] right-[6px] bottom-[6px] md:left-auto md:w-[400px] shadow-[4px_4px_0_var(--color-ink)]; }
+
+  /* palette = joueurs = calques : un clic masque / montre les traits d'un joueur */
+  .layer { @apply flex items-center gap-1 px-1 min-h-8 min-w-0 cursor-pointer; }
+  .layer[aria-pressed="false"] { @apply text-shadow line-through; }
+  .layer[aria-pressed="false"] .swatch { @apply bg-white; }
 }
 
-/* suspense du dépouillement (app.js masque [data-wait] puis montre [data-verdict]) */
 @keyframes fill { from { width: 0; } to { width: 100%; } }
 @keyframes blink { 50% { opacity: 0; } }
 @keyframes flash { 50% { background: var(--color-shadow); } }

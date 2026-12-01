@@ -6,7 +6,8 @@ from collections import Counter
 ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"  # majuscules et chiffres, sans I/O/0/1 ambigus
 CODE_LEN = 6
 MIN_PLAYERS, MAX_PLAYERS = 3, 8  # 8 couleurs foncées
-ROUNDS = 2  # chaque joueur trace ROUNDS traits par manche
+ROUNDS = 2  # chaque joueur trace ROUNDS traits par manche…
+MAX_ROUNDS = 4  # …et jusqu'à MAX_ROUNDS si la majorité reporte le vote
 SIZE = 120  # côté du canevas, en pixels « Paint »
 MAX_POINTS = 2000
 NAME_MAX = 14
@@ -50,6 +51,11 @@ def normalize(text: str) -> str:
     while len(words) > 1 and words[0] in {"le", "la", "les", "l", "un", "une", "des"}:
         words = words[1:]
     return " ".join(words)
+
+
+def majority(n: int) -> int:
+    """Nombre de demandes pour reporter le vote : plus de la moitié des joueurs."""
+    return n // 2 + 1
 
 
 def accused(votes: list[int]) -> int | None:

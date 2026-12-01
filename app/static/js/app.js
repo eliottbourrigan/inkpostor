@@ -11,6 +11,9 @@
     if (close) close.closest('[data-dialog]').hidden = true;
     const opener = e.target.closest('[data-open]');
     if (opener) open(opener.dataset.open);
+    // menus (Démarrer, Fichier…) : un seul ouvert, refermé dès qu'on choisit ou clique ailleurs
+    const menu = e.target.closest('details.menu');
+    $$('details.menu[open]').forEach((d) => { if (d !== menu || !e.target.closest('summary')) d.open = false; });
   });
   document.addEventListener('keydown', (e) => {
     const bsod = $('#bsod:not([hidden])');
@@ -28,7 +31,7 @@
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js');
   let installEvent = null;
   window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvent = e; $('#install').hidden = false; });
-  $('#install button').addEventListener('click', () => { installEvent?.prompt(); $('#install').hidden = true; });
+  $('#install').addEventListener('click', () => { installEvent?.prompt(); $('#install').hidden = true; });
   const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
   if (/iPhone|iPad|iPod/.test(navigator.userAgent) && !standalone) $('#install-ios').hidden = false;
 
@@ -128,13 +131,10 @@
       sessionStorage[`word-${code}-${d.round}`] = 1;
       open('word');
     }
-    if (d.phase !== phase && phase) {  // changement de phase : on montre ce qui compte
-      if (d.phase === 'lobby') hidden.clear();
-      const focus = $('#focus', view);
-      if (focus) focus.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' }); else scrollTo(0, 0);
-    }
+    if (d.phase !== phase && d.phase === 'lobby') { hidden.clear(); minimized.clear(); }
     phase = d.phase;
-    $$('[data-layer]', view).forEach((c) => { c.checked = !hidden.has(+c.dataset.layer); });
+    $$('[data-layer]', view).forEach((b) => b.setAttribute('aria-pressed', !hidden.has(+b.dataset.layer)));
+    tasks();
     const sus = $('[data-suspense]', view);
     if (sus) {
       const key = `sus-${sus.dataset.suspense}`;
@@ -163,13 +163,41 @@
     sync();
   };
 
+  // Boîtes réduites dans la barre des tâches (pour voir tout le dessin) ; un clic les rouvre.
+  const minimized = new Set(), taskbar = $('#tasks');
+  const tasks = () => {
+    $$('[data-task]', taskbar).forEach((b) => b.remove());
+    for (const id of minimized) {
+      const win = document.getElementById(id);
+      if (!win) { minimized.delete(id); continue; }
+      win.hidden = true;
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'btn min-h-10 px-2 min-w-0 justify-start'; b.dataset.task = id;
+      b.append(Object.assign(document.createElement('span'), { className: 'truncate', textContent: win.dataset.title }));
+      taskbar.append(b);
+    }
+  };
+  document.addEventListener('click', (e) => {
+    const min = e.target.closest('[data-min]'), task = e.target.closest('[data-task]');
+    if (min) minimized.add(min.closest('section').id);
+    if (task) { minimized.delete(task.dataset.task); document.getElementById(task.dataset.task).hidden = false; }
+    if (min || task) tasks();
+  });
+
   // Partage du code, calques, enregistrement du dessin.
   panel.addEventListener('click', async (e) => {
+    const layer = e.target.closest('[data-layer]');
+    if (layer || e.target.closest('[data-layers]')) {
+      const id = layer && +layer.dataset.layer;
+      if (!layer) hidden.clear(); else if (hidden.has(id)) hidden.delete(id); else hidden.add(id);
+      $$('[data-layer]', panel).forEach((b) => b.setAttribute('aria-pressed', !hidden.has(+b.dataset.layer)));
+      gen++; redraw();
+    }
     const share = e.target.closest('[data-share]');
     if (share) {
       const url = `${location.origin}/g/${code}`;
       if (navigator.share) navigator.share({ title: 'inkpostor', text: `Rejoins ma partie inkpostor : ${code}`, url }).catch(() => {});
-      else { await navigator.clipboard?.writeText(url); share.textContent = 'Lien copié !'; }
+      else { await navigator.clipboard?.writeText(url); share.textContent = 'Copié !'; }
     }
     if (e.target.closest('[data-save]')) {
       const big = document.createElement('canvas');
@@ -180,12 +208,6 @@
       const a = document.createElement('a');
       a.download = `inkpostor-${code}.png`; a.href = big.toDataURL('image/png'); a.click();
     }
-  });
-  panel.addEventListener('change', (e) => {
-    const id = +e.target.dataset.layer;
-    if (!id) return;
-    if (e.target.checked) hidden.delete(id); else hidden.add(id);
-    gen++; redraw();
   });
 
   // Temps réel : le serveur pousse l'état dès qu'il change ; reconnexion automatique.

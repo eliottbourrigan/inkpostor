@@ -1,28 +1,30 @@
-{# Fenêtre Windows 98 : barre de titre bleue, boutons réduire/agrandir/fermer, contenu (caller). #}
-{% macro window(title, icon_name=None, cls="", close=None, body="p-2", id=None) -%}
-<section class="win {{ cls }}" {% if id %}id="{{ id }}"{% endif %} aria-label="{{ title }}">
+{# Fenêtre Windows 98. Boutons de titre seulement s'ils servent :
+   help → ouvre l'aide ; minimize → réduit dans la barre des tâches (app.js) ;
+   close → lien ("/…"), attributs HTML (ex. hx-post) ou True (ferme la boîte). #}
+{% macro window(title, icon_name=None, cls="", body="p-2", id=None, help=False, minimize=False, close=None) -%}
+<section class="win {{ cls }}" {% if id %}id="{{ id }}"{% endif %} data-title="{{ title }}" aria-label="{{ title }}">
   <header class="titlebar">
     {% if icon_name %}{{ icon(icon_name, 1) }}{% endif %}
     <h2 class="truncate">{{ title }}</h2>
-    <span class="ml-auto flex">
-      <span class="title-btn" aria-hidden="true">{{ icon("min", 1) }}</span>
-      <span class="title-btn mr-[2px]" aria-hidden="true">{{ icon("max", 1) }}</span>
-      {% if close is string %}<a class="title-btn" href="{{ close }}" aria-label="Fermer">{{ icon("close", 1) }}</a>
-      {% elif close %}<button type="button" class="title-btn" data-close aria-label="Fermer">{{ icon("close", 1) }}</button>
-      {% else %}<span class="title-btn" aria-hidden="true">{{ icon("close", 1) }}</span>{% endif %}
+    <span class="ml-auto flex gap-[2px]">
+      {% if help %}<button type="button" class="title-btn" data-open="help" aria-label="Aide">?</button>{% endif %}
+      {% if minimize %}<button type="button" class="title-btn" data-min aria-label="Réduire">{{ icon("min", 1) }}</button>{% endif %}
+      {% if close is string and close.startswith("/") %}<a class="title-btn" href="{{ close }}" aria-label="Fermer">{{ icon("close", 1) }}</a>
+      {% elif close is string %}<button type="button" class="title-btn" {{ close | safe }} aria-label="Fermer">{{ icon("close", 1) }}</button>
+      {% elif close %}<button type="button" class="title-btn" data-close aria-label="Fermer">{{ icon("close", 1) }}</button>{% endif %}
     </span>
   </header>
   <div class="{{ body }}">{{ caller() }}</div>
 </section>
 {%- endmacro %}
 
-{# Boîte de message modale (cachée tant que app.js ne l'ouvre pas, sauf open=True). #}
-{% macro dialog(id, title, icon_name, open=False) -%}
+{# Boîte de message modale, par-dessus tout (cachée tant que app.js ne l'ouvre pas). #}
+{% macro dialog(id, title, icon_name) -%}
 {% set content = caller() %}
-<div id="{{ id }}" data-dialog class="fixed inset-0 z-40 grid place-items-center p-3" {% if not open %}hidden{% endif %} role="dialog" aria-modal="true">
+<div id="{{ id }}" data-dialog class="fixed inset-0 z-40 grid place-items-center p-3" hidden role="dialog" aria-modal="true">
   {% call window(title, None, "w-full max-w-sm shadow-[4px_4px_0_var(--color-ink)]", close=True, body="p-3") %}
   <div class="flex gap-4 items-start">
-    {{ icon(icon_name, 2) }}
+    {% if icon_name %}{{ icon(icon_name, 2) }}{% endif %}
     <div class="grow min-w-0">{{ content }}</div>
   </div>
   {% endcall %}
@@ -30,3 +32,5 @@
 {%- endmacro %}
 
 {% macro swatch(p) -%}<span class="swatch bg-p{{ p.color }}" aria-hidden="true"></span>{%- endmacro %}
+
+{% macro ok() -%}<div class="flex justify-center mt-4"><button type="button" class="btn btn-main min-w-28" data-close>OK</button></div>{%- endmacro %}
