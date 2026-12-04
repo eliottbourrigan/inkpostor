@@ -39,7 +39,8 @@ Format d'une entrée :
 - Décision : nombre d'imposteurs choisi par l'hôte, avec « Au hasard » en option — un tirage toujours au hasard
   donnerait souvent des manches à 5-6 imposteurs sur 8, drôles une fois, lassantes ensuite.
 - Décision : dépôt laissé sur `eliottbourrigan/inkpostor` (public, secrets du dépôt) plutôt que transféré dans
-  l'organisation — le transfert ne se fait que depuis GitHub par Eliott → TODO.md.
+  l'organisation — le transfert ne se fait que depuis GitHub par Eliott → TODO.md. Conséquence : deploy.yml passe
+  `VPS_HOST` et `VPS_SSH_KEY` explicitement, `secrets: inherit` ne traversant pas les propriétaires GitHub.
 - Décision : job `ports` temporaire dans deploy.yml pour inscrire `inkpostor 8060` dans `/etc/stack/ports` avant
   le premier passage de stack-deploy (STACK.md §13 étape 4), faute d'accès SSH depuis la session ; sans lui,
   stack-deploy aurait pris d'autres ports et laissé tourner les anciennes instances. À retirer → TODO.md.
