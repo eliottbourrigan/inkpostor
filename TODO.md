@@ -10,7 +10,7 @@ Cocher quand c'est fait **et** en ligne. Dans chaque rubrique, du plus urgent au
 
 ## Prototype en cours (jusqu'au critère « Fini quand » de PITCH.md)
 
-- [ ] [XS] Retirer le job `ports` de `.github/workflows/deploy.yml` une fois le premier déploiement stack-deploy passé (origine : migration 2026-12-04)
+- [x] [XS] Retirer le job `ports` de `.github/workflows/deploy.yml` une fois le premier déploiement stack-deploy passé (origine : migration 2026-12-04)
 - [ ] [XS] Vérifier qu'inkpostor apparaît sur admin.ebgn.fr (trafic et état) (origine : migration 2026-12-04)
 - [x] [M] Porter le projet sur le boilerplate : CSS pur, vendor.toml, ruff, stack-deploy (origine : demande 2026-12-04)
 - [x] [S] Jusqu'à N-1 imposteurs, choisis par l'hôte ou au hasard (origine : demande 2026-12-04)

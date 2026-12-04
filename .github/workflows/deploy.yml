@@ -3,23 +3,7 @@
 name: deploy
 on: { push: {}, workflow_dispatch: {} }
 jobs:
-  # Temporaire (migration vers stack-deploy, STACK.md §13 étape 4) : garde les ports 8060/8061 de l'ancien
-  # déploiement pour que stack-deploy reprenne les mêmes services. Idempotent ; à retirer après le premier passage.
-  ports:
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - env:
-          HOST: ${{ secrets.VPS_HOST }}
-          KEY: ${{ secrets.VPS_SSH_KEY }}
-        run: |
-          install -m 700 -d ~/.ssh
-          printf '%s\n' "$KEY" | tr -d '\r' > ~/.ssh/id && chmod 600 ~/.ssh/id
-          ssh-keyscan -T 15 "$HOST" >> ~/.ssh/known_hosts 2>/dev/null
-          ssh -i ~/.ssh/id -o BatchMode=yes "root@$HOST" \
-            "grep -q '^inkpostor ' /etc/stack/ports || echo 'inkpostor 8060' >> /etc/stack/ports; cat /etc/stack/ports"
   deploy:
-    needs: ports
     uses: friponetgalopin/boilerplate/.github/workflows/deploy-commun.yml@main  # toujours la dernière version (STACK.md §13)
     # `secrets: inherit` ne passe pas d'un propriétaire GitHub à l'autre (dépôt hors de l'organisation friponetgalopin)
     secrets:
