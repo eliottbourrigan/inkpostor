@@ -1,0 +1,33 @@
+# Bibliothèques figées : version exacte, archive npm, sha256 de l'archive, fichier ou dossier extrait.
+# Ajouter une entrée : uv run vendor --sha <url de l'archive>, puis uv run vendor.
+# Règles (référence vendor du skill) : le natif d'abord ; un fichier sans dépendances ; enveloppé dans un seul
+# composant ; noté dans COLLABORATION.md avec la raison (STACK.md §10).
+
+[htmx]
+version = "2.0.11"
+url = "https://registry.npmjs.org/htmx.org/-/htmx.org-2.0.11.tgz"
+sha256 = "165a2655073e9e6e55e307a7c74e8ebcdb76afb7701f9c16cfd106a13add408e"
+extract = "package/dist/htmx.min.js"
+to = "app/static/vendor/htmx.min.js"
+
+[ms-sans-serif]
+# Pixelated MS Sans Serif (CC BY-SA, « lou » sur FontStruct), distribuée par 98.css : la police de Windows 98.
+version = "0.1.21"
+url = "https://registry.npmjs.org/98.css/-/98.css-0.1.21.tgz"
+sha256 = "bffc701cd55c38688c9eba5bf4cd34f26158f5895904166356cc156742082d74"
+extract = "package/fonts/converted/ms_sans_serif.woff2"
+to = "app/static/fonts/ms-sans-serif.woff2"
+
+[ms-sans-serif-bold]
+version = "0.1.21"
+url = "https://registry.npmjs.org/98.css/-/98.css-0.1.21.tgz"
+sha256 = "bffc701cd55c38688c9eba5bf4cd34f26158f5895904166356cc156742082d74"
+extract = "package/fonts/converted/ms_sans_serif_bold.woff2"
+to = "app/static/fonts/ms-sans-serif-bold.woff2"
+
+[ms-sans-serif-licence]
+version = "0.1.21"
+url = "https://registry.npmjs.org/98.css/-/98.css-0.1.21.tgz"
+sha256 = "bffc701cd55c38688c9eba5bf4cd34f26158f5895904166356cc156742082d74"
+extract = "package/fonts/src/ms-sans-serif/license.txt"
+to = "app/static/fonts/LICENSE-ms-sans-serif.txt"

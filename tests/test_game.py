@@ -1,4 +1,5 @@
 """Règles pures, sans HTTP."""
+
 import random
 
 from app import game

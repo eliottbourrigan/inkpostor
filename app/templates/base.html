@@ -3,56 +3,54 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>{% block title %}{{ config.TITLE }}{% endblock %}</title>
+  <meta name="description" content="inkpostor : un trait chacun sur le même dessin, et des imposteurs à démasquer.">
+  <meta name="theme-color" content="#000080">
+  {# HTMX sous CSP stricte : pas d'évaluation, pas de style injecté #}
+  <meta name="htmx-config" content='{"allowEval":false,"includeIndicatorStyles":false,"selfRequestsOnly":true}'>
   <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="{{ static('icons/icon.svg') }}" type="image/svg+xml">
   <link rel="apple-touch-icon" href="{{ static('icons/apple-touch-icon.png') }}">
   <link rel="stylesheet" href="{{ static('css/app.css') }}">
   <script src="{{ static('vendor/htmx.min.js') }}" defer></script>
   <script src="{{ static('js/app.js') }}" defer></script>
-  <title>{% block title %}inkpostor{% endblock %}</title>
-  <meta name="description" content="inkpostor : un trait chacun sur le même dessin, et un imposteur à démasquer.">
-  <meta name="theme-color" content="#000080">
-  <meta name="htmx-config" content='{"includeIndicatorStyles": false}'>
-  <link rel="icon" href="/favicon.ico">
 </head>
 {# une seule page plein écran, jamais de défilement : contenu + barre des tâches #}
-<body class="h-svh overflow-hidden flex flex-col">
-  <main class="relative flex-1 min-h-0 flex flex-col md:p-6">{% block body %}{% endblock %}</main>
+<body class="screen">
+  <main class="desk">{% block body %}{% endblock %}</main>
 
   {% from "macros.html" import dialog, ok %}
   {% call dialog("toast", "Erreur", "error") %}
-    <p data-msg class="py-1"></p>
+    <p data-msg></p>
     {{ ok() }}
   {% endcall %}
   {% call dialog("help", "Comment jouer ?", "question") %}
-    <ol class="flex flex-col gap-2">
+    <ol class="stack">
       <li><b>1.</b> Crée une partie et partage son code : de {{ game.MIN_PLAYERS }} à {{ game.MAX_PLAYERS }} joueurs.</li>
-      <li><b>2.</b> Tous reçoivent le même mot secret, sauf <b class="text-alert">l'imposteur</b> qui n'a que le thème.</li>
+      <li><b>2.</b> Tous reçoivent le même mot secret, sauf <b class="alert">les imposteurs</b> (un ou plus, au choix de l'hôte) qui n'ont que le thème.</li>
       <li><b>3.</b> Chacun son tour, <b>un seul trait</b> sur le dessin commun, {{ game.ROUNDS }} tours.</li>
-      <li><b>4.</b> Votez ! Démasqué, l'imposteur gagne quand même s'il devine le mot. Pas sûrs ? Reportez le vote à la majorité.</li>
+      <li><b>4.</b> Votez ! Un imposteur démasqué fait quand même gagner son camp s'il devine le mot. Pas sûrs ? Reportez le vote à la majorité.</li>
     </ol>
     {{ ok() }}
   {% endcall %}
 
-  {# barre des tâches #}
-  <nav class="relative z-30 flex items-center gap-1 h-12 px-1 bg-face border-t-2 border-white pb-[env(safe-area-inset-bottom)] box-content">
-    <details class="menu group/start" name="menu">
-      <summary class="btn font-bold min-h-10 px-2 group-open/start:bevel-in">{{ icon("logo", 1) }} Démarrer</summary>
-      <div class="absolute bottom-12 left-0 flex win p-[4px] min-w-72">
-        <div class="w-9 bg-shadow flex items-end justify-center pb-2">
-          <span class="[writing-mode:vertical-rl] rotate-180 text-white font-bold text-big whitespace-nowrap">ink<span class="text-face">postor</span> 98</span>
-        </div>
-        <div class="menu-list static shadow-none grow p-0">
-          <a href="/" class="gap-3 px-3 min-h-12">{{ icon("logo", 2) }} Nouvelle partie</a>
-          <button type="button" data-open="help" class="gap-3 px-3 min-h-12">{{ icon("question", 2) }} Comment jouer ?</button>
-          <button type="button" id="install" hidden class="gap-3 px-3 min-h-12">{{ icon("pencil", 2) }} Installer l'application</button>
-          <p id="install-ios" hidden class="px-3 py-2 border-t-2 border-shadow">Pour installer : Partager, puis « Sur l'écran d'accueil ».</p>
+  <nav class="taskbar">
+    <details class="menu start" name="menu">
+      <summary class="btn start-btn">{{ icon("logo", 1) }} Démarrer</summary>
+      <div class="win start-menu">
+        <div class="start-band"><span>ink<span class="start-band-light">postor</span> 98</span></div>
+        <div class="menu-list start-list">
+          <a href="/">{{ icon("logo", 2) }} Nouvelle partie</a>
+          <button type="button" data-open="help">{{ icon("question", 2) }} Comment jouer ?</button>
+          <button type="button" id="install" hidden>{{ icon("pencil", 2) }} Installer l'application</button>
+          <p id="install-ios" class="start-note" hidden>Pour installer : Partager, puis « Sur l'écran d'accueil ».</p>
         </div>
       </div>
     </details>
-    <div id="tasks" class="flex gap-1 min-w-0 grow">
-      <span class="btn bevel-in min-h-10 px-2 min-w-0 max-w-56 justify-start bg-light font-bold"><span class="shrink-0">{{ icon("pencil", 1) }}</span><span class="truncate">{% block task %}inkpostor{% endblock %}</span></span>
+    <div id="tasks" class="tasks">
+      <span class="btn task is-current">{{ icon("pencil", 1) }}<span class="truncate">{% block task %}inkpostor{% endblock %}</span></span>
     </div>
-    <span id="clock" class="sunken px-3 h-10 grid place-items-center shrink-0">--:--</span>
+    <span id="clock" class="clock sunken">--:--</span>
   </nav>
 </body>
 </html>

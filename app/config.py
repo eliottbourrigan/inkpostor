@@ -1,7 +1,27 @@
+"""Configuration : uniquement des variables d'environnement INKPOSTOR_*, avec des défauts pour le dev.
+
+En prod, stack-deploy les pose dans l'unité systemd (DATA_DIR, PORT, BASE_URL, PUBLIC) ;
+les secrets applicatifs iraient dans /home/inkpostor/env (il n'y en a aucun).
+"""
+
 import os
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
-DATA_DIR = Path(os.environ.get("INKPOSTOR_DATA_DIR", "data"))
-HOST = os.environ.get("INKPOSTOR_HOST", "127.0.0.1")
-PORT = int(os.environ.get("INKPOSTOR_PORT", "8060"))
-IDLE_MINUTES = int(os.environ.get("INKPOSTOR_IDLE_MINUTES", "15"))  # partie supprimée après ce délai sans action
+PREFIX = "INKPOSTOR_"
+
+
+def env(name: str, default: str = "") -> str:
+    return os.environ.get(PREFIX + name, default)
+
+
+TITLE = "inkpostor"
+DATA_DIR = Path(env("DATA_DIR", "data"))
+DB_PATH = DATA_DIR / "inkpostor.sqlite3"
+HOST = env("HOST", "127.0.0.1")
+PORT = int(env("PORT", "8000"))
+BASE_URL = env("BASE_URL", f"http://localhost:{PORT}")
+SECURE = BASE_URL.startswith("https://")  # cookies Secure + HSTS seulement en HTTPS
+TZ = ZoneInfo(env("TZ", "Europe/Paris"))
+PUBLIC = env("PUBLIC", "1") == "1"  # 0 = interne : robots Disallow + X-Robots-Tag noindex
+IDLE_MINUTES = int(env("IDLE_MINUTES", "15"))  # partie supprimée après ce délai sans action

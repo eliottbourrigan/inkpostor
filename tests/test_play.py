@@ -1,9 +1,9 @@
 import json
 
 import pytest
+from starlette.websockets import WebSocketDisconnect
 
-from app import db, game
-from app.routes import play
+from app import db, game, partie
 
 
 def create(c, name="Alice"):
@@ -35,7 +35,7 @@ def table(client, make_client):
     g = row("SELECT id FROM games WHERE code = ?", code)
     by_name = {"Alice": client, "Bob": bob, "Carol": carol}
     conn = db.connect()
-    clients = {p["id"]: by_name[p["name"]] for p in play.players_of(conn, g["id"])}
+    clients = {p["id"]: by_name[p["name"]] for p in partie.players_of(conn, g["id"])}
     conn.close()
     return code, clients
 
@@ -47,7 +47,16 @@ def state(code):
 def seats(code):
     conn = db.connect()
     try:
-        return [p["id"] for p in play.players_of(conn, state(code)["id"])]
+        return [p["id"] for p in partie.players_of(conn, state(code)["id"])]
+    finally:
+        conn.close()
+
+
+def bad(code):
+    """Imposteurs de la manche en cours."""
+    conn = db.connect()
+    try:
+        return [p["id"] for p in partie.players_of(conn, state(code)["id"]) if p["imposter"]]
     finally:
         conn.close()
 
@@ -117,10 +126,10 @@ def test_round_word_and_imposter(table):
     code, clients = table
     g = state(code)
     assert g["phase"] == "draw" and g["word"] in game.WORDS[g["theme"]]
-    assert seats(code)[0] != g["imposter_id"]  # l'imposteur ne commence pas
+    assert len(bad(code)) == 1  # par défaut, un seul imposteur
     for pid, c in clients.items():
         html = c.get(f"/g/{code}").text
-        if pid == g["imposter_id"]:
+        if pid in bad(code):
             assert "Vous êtes imposteur" in html and g["word"] not in html
         else:
             assert g["word"] in html and "Vous êtes imposteur" not in html
@@ -147,7 +156,7 @@ def test_imposter_caught_then_guesses_wrong(table):
     code, clients = table
     draw_all(code, clients)
     assert state(code)["phase"] == "vote"
-    imp = state(code)["imposter_id"]
+    imp = bad(code)[0]
     other = next(p for p in clients if p != imp)
     assert clients[imp].post(f"/g/{code}/vote", data={"target": imp}).status_code == 400  # pas pour soi
     vote_all(code, clients, lambda pid: imp if pid != imp else other)
@@ -162,7 +171,7 @@ def test_imposter_caught_then_guesses_wrong(table):
 def test_imposter_guesses_word(table):
     code, clients = table
     draw_all(code, clients)
-    imp = state(code)["imposter_id"]
+    imp = bad(code)[0]
     other = next(p for p in clients if p != imp)
     vote_all(code, clients, lambda pid: imp if pid != imp else other)
     clients[imp].post(f"/g/{code}/guess", data={"word": "  " + state(code)["word"].upper()})
@@ -173,7 +182,7 @@ def test_imposter_guesses_word(table):
 def test_wrong_accusation(table):
     code, clients = table
     draw_all(code, clients)
-    imp = state(code)["imposter_id"]
+    imp = bad(code)[0]
     a, b = [p for p in clients if p != imp]
     vote_all(code, clients, lambda pid: b if pid != b else a)
     g = state(code)
@@ -201,7 +210,7 @@ def test_host_skip_and_again(table, client):
 
 def test_imposter_leaving_cancels_round(table):
     code, clients = table
-    imp = state(code)["imposter_id"]
+    imp = bad(code)[0]
     r = clients[imp].post(f"/g/{code}/leave")
     assert r.status_code == 204 and r.headers["hx-redirect"] == "/"
     assert state(code)["phase"] == "lobby"
@@ -238,13 +247,14 @@ def test_websocket_pushes_state(table):
 
 def test_websocket_refused(client, make_client):
     code = create(client)
-    with make_client().websocket_connect(f"/g/{code}/ws") as ws:
-        with pytest.raises(Exception):
-            ws.receive_json()
+    with make_client().websocket_connect(f"/g/{code}/ws") as ws, pytest.raises(WebSocketDisconnect) as closed:
+        ws.receive_json()
+    assert closed.value.code == 4403
 
 
 def test_infra(client, tmp_path):
     from app import config
+
     assert client.get("/healthz").json() == {"ok": True}
     (tmp_path / f"drain-{config.PORT}").touch()
     assert client.get("/healthz/lb").status_code == 503

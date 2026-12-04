@@ -1,28 +1,47 @@
+"""Application : montages, en-têtes de sécurité et de cache, santé, robots, PWA."""
+
 from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, Request
-from starlette.exceptions import HTTPException
-from fastapi.responses import FileResponse, PlainTextResponse
+from fastapi.exceptions import HTTPException
+from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app import config, db
-from app.routes import play
-from app.web import STATIC, render
+from app.routes import live, play
+from app.web import STATIC, is_htmx, render
+
+# Tout est servi par l'application elle-même : aucun CDN, aucun script ni style inline.
+CSP = "; ".join(
+    [
+        "default-src 'self'",
+        "script-src 'self'",
+        "style-src 'self'",
+        "img-src 'self' data: blob:",
+        "font-src 'self'",
+        "connect-src 'self' " + config.BASE_URL.replace("http", "ws", 1),  # WebSocket de la partie
+        "manifest-src 'self'",
+        "worker-src 'self'",
+        "object-src 'none'",
+        "base-uri 'none'",
+        "form-action 'self'",
+        "frame-ancestors 'none'",
+    ]
+)
 
 
 @asynccontextmanager
-async def lifespan(_):
+async def lifespan(_app: FastAPI):
     db.init()
     yield
 
 
-app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
+app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
 app.include_router(play.router)
-
-CSP = ("default-src 'self'; connect-src 'self' ws: wss:; img-src 'self' data:; object-src 'none'; "
-       "base-uri 'none'; frame-ancestors 'none'")
+app.include_router(live.router)
 
 
 @app.middleware("http")
@@ -32,48 +51,76 @@ async def headers(request: Request, call_next):
     h["Content-Security-Policy"] = CSP
     h["X-Content-Type-Options"] = "nosniff"
     h["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    h["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
+    if config.SECURE:
+        h["Strict-Transport-Security"] = "max-age=31536000"
+    if not config.PUBLIC:
+        h["X-Robots-Tag"] = "noindex, nofollow"
     if request.url.path.startswith("/static/") and "v=" in request.url.query:
         h["Cache-Control"] = "public, max-age=31536000, immutable"
     return response
 
 
-@app.exception_handler(HTTPException)
+@app.exception_handler(StarletteHTTPException)
 async def http_error(request: Request, exc: HTTPException):
-    """HTMX → texte brut (affiché dans une boîte d'erreur) ; navigateur → page d'erreur Windows 98."""
-    if request.headers.get("hx-request") or request.url.path.endswith("/stroke"):
-        return PlainTextResponse(exc.detail, status_code=exc.status_code)
-    message = "Cette page n'existe pas." if exc.detail == "Not Found" else exc.detail
-    return render(request, "error.html", status_code=exc.status_code, message=message)
+    # HTMX et le trait (fetch) : app.js affiche ce texte dans une boîte d'erreur
+    if is_htmx(request) or request.url.path.endswith("/stroke"):
+        return PlainTextResponse(str(exc.detail), status_code=exc.status_code)
+    message = "Cette page n'existe pas." if exc.status_code == 404 and exc.detail == "Not Found" else exc.detail
+    return render(request, "erreur.html", status_code=exc.status_code, message=message)
+
+
+@app.exception_handler(Exception)
+async def crash(request: Request, exc: Exception):  # jamais de trace affichée ; elle part dans journald
+    import logging
+
+    logging.getLogger("app").exception("Erreur non gérée sur %s", request.url.path)
+    if is_htmx(request):
+        return PlainTextResponse("Une erreur est survenue.", status_code=500)
+    return render(request, "erreur.html", status_code=500, message="Une erreur est survenue.")
 
 
 @app.get("/healthz")
 def healthz():
+    """Santé publique : toujours 200 tant que le processus répond."""
     return {"ok": True}
 
 
 @app.get("/healthz/lb")
 def healthz_lb():
+    """Santé vue par Caddy : 503 pendant la mise hors trafic (fichier DATA_DIR/drain-PORT)."""
     if Path(config.DATA_DIR, f"drain-{config.PORT}").exists():
-        return PlainTextResponse("draining", status_code=503)
+        return JSONResponse({"ok": False, "draining": True}, status_code=503)
     return {"ok": True}
 
 
 @app.get("/robots.txt", response_class=PlainTextResponse)
 def robots():
-    return "User-agent: *\nDisallow: /g/\n"
+    return "User-agent: *\n" + ("Disallow: /g/\n" if config.PUBLIC else "Disallow: /\n")  # parties : privées
 
 
 @app.get("/manifest.webmanifest")
 def manifest():
-    return FileResponse(STATIC / "manifest.webmanifest", media_type="application/manifest+json")
+    icons = [
+        {"src": "/static/icons/icon-192.png", "sizes": "192x192", "type": "image/png"},
+        {"src": "/static/icons/icon-512.png", "sizes": "512x512", "type": "image/png"},
+        {"src": "/static/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"},
+    ]
+    data = {
+        "name": config.TITLE,
+        "short_name": config.TITLE,
+        "lang": "fr",
+        "start_url": "/",
+        "scope": "/",
+        "display": "standalone",
+        "background_color": "#008080",
+        "theme_color": "#000080",
+        "icons": icons,
+    }
+    return JSONResponse(data, media_type="application/manifest+json")
 
 
 @app.get("/sw.js")
 def service_worker():
+    """Servi à la racine pour couvrir tout le site ; jamais mis en cache."""
     return FileResponse(STATIC / "js/sw.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})
-
-
-@app.get("/favicon.ico")
-def favicon():
-    return FileResponse(STATIC / "icons/icon-192.png", media_type="image/png",
-                        headers={"Cache-Control": "public, max-age=86400"})

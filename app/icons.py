@@ -1,9 +1,20 @@
-"""Icônes en pixel art (une lettre = une couleur du thème), rendues en SVG net et en PNG pour la PWA."""
+"""Icônes en pixel art (une lettre = une couleur des tokens d'app.css), rendues en SVG net.
+Le logo sert aussi de source à app/static/icons/icon.svg (icônes de la PWA, `uv run icons`)."""
+
 from markupsafe import Markup
 
-# lettre → utilitaire Tailwind (couleurs de @theme) ; « . » = transparent
-FILL = {"K": "fill-ink", "W": "fill-white", "B": "fill-title", "L": "fill-sky", "G": "fill-face",
-        "D": "fill-shadow", "R": "fill-alert", "Y": "fill-gold", "O": "fill-wood"}
+# lettre → classe de app.css (fill: var(--color-…)) ; « . » = transparent
+FILL = {
+    "K": "fill-ink",
+    "W": "fill-white",
+    "B": "fill-title",
+    "L": "fill-sky",
+    "G": "fill-face",
+    "D": "fill-shadow",
+    "R": "fill-alert",
+    "Y": "fill-gold",
+    "O": "fill-wood",
+}
 
 ART = {
     "logo": [  # goutte d'encre aux yeux fuyants
@@ -166,5 +177,7 @@ def icon(name: str, scale: int = 2, cls: str = "") -> Markup:
             if c != ".":
                 rects.append(f'<rect class="{FILL[c]}" x="{x}" y="{y}" width="{n}" height="1"/>')
             x += n
-    return Markup(f'<svg class="shrink-0 {cls}" width="{w * scale}" height="{h * scale}" viewBox="0 0 {w} {h}" '
-                  f'shape-rendering="crispEdges" aria-hidden="true">{"".join(rects)}</svg>')
+    return Markup(
+        f'<svg class="icon {cls}" width="{w * scale}" height="{h * scale}" viewBox="0 0 {w} {h}" '
+        f'shape-rendering="crispEdges" aria-hidden="true">{"".join(rects)}</svg>'
+    )

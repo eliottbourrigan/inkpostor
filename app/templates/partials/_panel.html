@@ -2,50 +2,66 @@
    Une seule fenêtre plein écran ; les boîtes de la phase en cours se superposent au bas de la zone de travail.
    app.js garde le même <canvas> et le replace dans [data-canvas]. #}
 {% from "macros.html" import window, dialog, swatch, ok %}
+{% macro names(ps) %}{% for p in ps %}{{ p.name }}{% if not loop.last %}{{ " et " if loop.revindex == 2 else ", " }}{% endif %}{% endfor %}{% endmacro %}
 {% set phase = g.phase %}
-{% set imposter = by_id.get(g.imposter_id) %}
 {% set accused = by_id.get(g.accused_id) %}
 {% set my_turn = drawer and drawer.id == me.id %}
-{% set am_imposter = me.id == g.imposter_id %}
+{% set am_imposter = me.imposter %}
+{% set mystery = g.imposters == 0 %}
+{% set plural = imposters | length > 1 %}
 {% set url = "/g/" ~ g.code %}
 {% set hx = 'hx-swap="none"' | safe %}
 {% set quit = 'hx-post="' ~ url ~ '/leave" hx-swap="none" hx-confirm="Quitter la partie ?"' %}
-<div class="flex-1 min-h-0 flex flex-col {{ 'my-turn' if my_turn }}" data-phase="{{ phase }}" data-round="{{ g.round }}" data-myturn="{{ my_turn | int }}">
+<div class="fill {{ 'my-turn' if my_turn }}" data-phase="{{ phase }}" data-round="{{ g.round }}" data-myturn="{{ my_turn | int }}">
 
 {% if phase == "lobby" %}
-  {% call window("Salle d'attente", "logo", "m-auto w-[calc(100%-16px)] max-w-[460px] shadow-[4px_4px_0_var(--color-ink)]", body="p-3 flex flex-col gap-3", help=True, close=quit) %}
+  {% call window("Salle d'attente", "logo", "win-float", body="win-body roomy stack-m", help=True, close=quit) %}
     <fieldset class="group">
       <legend>Code de la partie</legend>
-      <div class="flex gap-2 items-stretch">
-        <output class="field grid place-items-center text-huge font-bold tracking-[0.25em] text-title select-all">{{ g.code }}</output>
-        <button type="button" class="btn shrink-0" data-share>Inviter</button>
+      <div class="row stretch">
+        <output class="field code-box">{{ g.code }}</output>
+        <button type="button" class="btn" data-share>Inviter</button>
       </div>
     </fieldset>
     <fieldset class="group">
       <legend>Joueurs ({{ n }}/{{ game.MAX_PLAYERS }})</legend>
-      <ul class="bg-white sunken p-1">
+      <ul class="well list">
         {% for p in players %}
-        <li class="flex items-center gap-2 px-2 min-h-9 {{ 'bg-title text-white' if p.id == me.id }}">
+        <li class="row {{ 'is-me' if p.id == me.id }}">
           {{ swatch(p) }} <span class="truncate">{{ p.name }}</span>
-          {% if p.id == g.host_id %}<span class="ml-auto flex items-center gap-1 shrink-0">{{ icon("crown", 2) }} hôte</span>{% endif %}
+          {% if p.id == g.host_id %}<span class="row end">{{ icon("crown", 2) }} hôte</span>{% endif %}
         </li>
         {% endfor %}
       </ul>
     </fieldset>
-    <div class="flex flex-col gap-2">
+    {% set k = [g.imposters, choices | last] | min %}
+    <fieldset class="group stack">
+      <legend>Imposteurs</legend>
+      {% if is_host %}
+      <label class="row">
+        <span>Nombre :</span>
+        <span class="combo"><select class="field select" name="count" hx-post="{{ url }}/imposters" hx-trigger="change" {{ hx }}>
+          {% for c in choices %}<option value="{{ c }}" {% if k == c %}selected{% endif %}>{{ c }}</option>{% endfor %}
+          <option value="0" {% if mystery %}selected{% endif %}>Au hasard</option>
+        </select></span>
+      </label>
+      {% elif not mystery %}
+      <p>{{ k }} imposteur{{ "s" if k > 1 }} à chaque manche.</p>
+      {% endif %}
+      {% if mystery %}<p>De 1 à {{ choices | last }}, tiré au sort : personne ne saura combien.</p>{% endif %}
+    </fieldset>
     {% if is_host %}
       {% if n < game.MIN_PLAYERS %}
-      <p class="flex items-center gap-2">{{ icon("info", 1) }} Encore {{ game.MIN_PLAYERS - n }} joueur{{ 's' if game.MIN_PLAYERS - n > 1 }} au minimum.</p>
+      <p class="row">{{ icon("info", 1) }} Encore {{ game.MIN_PLAYERS - n }} joueur{{ 's' if game.MIN_PLAYERS - n > 1 }} au minimum.</p>
       {% endif %}
-      <button class="btn btn-main font-bold" hx-post="{{ url }}/start" {{ hx }} {% if n < game.MIN_PLAYERS %}disabled{% endif %}>Lancer la manche</button>
+      <button class="btn btn-main" hx-post="{{ url }}/start" {{ hx }} {% if n < game.MIN_PLAYERS %}disabled{% endif %}>Lancer la manche</button>
     {% else %}
-      <p class="flex items-center gap-3">{{ icon("hourglass", 2) }} En attente de {{ by_id[g.host_id].name }}, qui lancera la manche<span class="blink">…</span></p>
+      <p class="message">{{ icon("hourglass", 2) }} <span>En attente de {{ by_id[g.host_id].name }}, qui lancera la manche<span class="blink">…</span></span></p>
     {% endif %}
-    </div>
   {% endcall %}
 
 {% else %}
-  {% call window(g.theme ~ " - inkpostor Paint", "pencil", "flex-1 min-h-0 flex flex-col md:shadow-[4px_4px_0_var(--color-ink)]", body="flex-1 min-h-0 flex flex-col", close=quit) %}
+  {% call window(g.theme ~ " - inkpostor Paint", "pencil", "win-full", body="fill", close=quit) %}
     {# les menus de Paint, détournés : chaque entrée est une vraie commande de la partie #}
     <nav class="menubar">
       <details class="menu" name="menu">
@@ -62,7 +78,7 @@
         <div class="menu-list">
           {% if phase == "draw" %}<button type="button" hx-post="{{ url }}/skip" {{ hx }} hx-confirm="Passer le tour de {{ drawer.name }} ?">Passer le tour de {{ drawer.name }}</button>
           {% elif phase == "vote" %}<button type="button" hx-post="{{ url }}/skip" {{ hx }} hx-confirm="Clore le vote maintenant ?" {% if not voted %}disabled{% endif %}>Clore le vote{% if not voted %} (aucun vote){% endif %}</button>
-          {% elif phase == "guess" %}<button type="button" hx-post="{{ url }}/skip" {{ hx }} hx-confirm="Considérer que l'imposteur a perdu ?">Ne pas attendre sa réponse</button>
+          {% elif phase == "guess" %}<button type="button" hx-post="{{ url }}/skip" {{ hx }} hx-confirm="Considérer que {{ accused.name }} a raté le mot ?">Ne pas attendre sa réponse</button>
           {% else %}<button type="button" hx-post="{{ url }}/again" {{ hx }}>Nouvelle manche</button>{% endif %}
         </div>
       </details>
@@ -76,7 +92,7 @@
       </details>
       <details class="menu" name="menu">
         <summary><u>?</u></summary>
-        <div class="menu-list right-0"><button type="button" data-open="help">Comment jouer ?</button></div>
+        <div class="menu-list menu-right"><button type="button" data-open="help">Comment jouer ?</button></div>
       </details>
     </nav>
 
@@ -84,13 +100,13 @@
       <div data-canvas></div>
 
       {% if phase == "vote" %}
-        {% call window("Qui est l'imposteur ?", "question", "dock", id="dock-vote", body="p-2 flex flex-col gap-2", minimize=True) %}
-          <div class="grid grid-cols-2 gap-1">
+        {% call window("Qui est l'imposteur ?" if g.imposters == 1 else "Qui est imposteur ?", "question", "dock", id="dock-vote", body="win-body stack", minimize=True) %}
+          <div class="vote-grid">
             {% for p in players if p.id != me.id %}
-            <button class="btn justify-start px-2 min-w-0" hx-post="{{ url }}/vote" hx-vals='{"target": {{ p.id }}}' {{ hx }}
+            <button class="btn vote" hx-post="{{ url }}/vote" hx-vals='{"target": {{ p.id }}}' {{ hx }}
                     aria-pressed="{{ 'true' if me.vote_id == p.id else 'false' }}">
               {{ swatch(p) }} <span class="truncate">{{ p.name }}</span>
-              <span class="ml-auto flex gap-[2px]" title="{{ tally[p.id] }} vote(s)">{% for _ in range(tally[p.id]) %}<span class="w-[6px] h-4 bg-title"></span>{% endfor %}</span>
+              <span class="tally" title="{{ tally[p.id] }} vote(s)">{% for _ in range(tally[p.id]) %}<span></span>{% endfor %}</span>
             </button>
             {% endfor %}
           </div>
@@ -104,45 +120,45 @@
       {% if phase in ("guess", "end") %}
       <div data-suspense="{{ g.code }}-{{ g.round }}-{{ phase }}">
         <div data-wait hidden>
-          {% call window("Dépouillement", "hourglass", "dock", body="p-3 flex flex-col gap-2") %}
-            <p>{{ "Vérification du mot" if g.guess else "Recherche de l'imposteur" }}<span class="blink">…</span></p>
+          {% call window("Dépouillement", "hourglass", "dock", body="win-body roomy stack") %}
+            <p>{{ "Vérification du mot" if g.guess else "Recherche des imposteurs" }}<span class="blink">…</span></p>
             <div class="progress"><div class="blocks"></div></div>
           {% endcall %}
         </div>
         <div data-verdict>
-        {% if phase == "guess" and am_imposter %}
-          {% call window("Erreur fatale", "error", "dock", id="dock-guess", body="p-3 flex flex-col gap-3", minimize=True) %}
+        {% if phase == "guess" and me.id == g.accused_id %}
+          {% call window("Erreur fatale", "error", "dock", id="dock-guess", body="win-body roomy stack-m", minimize=True) %}
             <p><b>Démasqué !</b> Devine le mot secret pour voler la victoire.</p>
-            <form class="flex gap-2" hx-post="{{ url }}/guess" {{ hx }}>
+            <form class="row" hx-post="{{ url }}/guess" {{ hx }}>
               <input class="field" name="word" maxlength="40" placeholder="Thème : {{ g.theme }}" autocomplete="off" required>
-              <button class="btn btn-main shrink-0">OK</button>
+              <button class="btn btn-main">OK</button>
             </form>
           {% endcall %}
         {% elif phase == "guess" %}
-          {% call window("Imposteur démasqué !", "info", "dock", id="dock-guess", body="p-3 flex flex-col gap-2", minimize=True) %}
-            <p class="flex items-center gap-2">{{ swatch(imposter) }} <span><b>{{ imposter.name }}</b> était bien l'imposteur !</span></p>
-            <p class="flex items-center gap-3">{{ icon("hourglass", 2) }} Dernière chance : deviner le mot<span class="blink">…</span></p>
+          {% call window("Imposteur démasqué !", "info", "dock", id="dock-guess", body="win-body roomy stack", minimize=True) %}
+            <p class="row">{{ swatch(accused) }} <span><b>{{ accused.name }}</b> était bien imposteur !</span></p>
+            <p class="message">{{ icon("hourglass", 2) }} <span>Dernière chance : deviner le mot<span class="blink">…</span></span></p>
           {% endcall %}
         {% else %}
-          {% call window("Résultats", "bin" if g.winner == "players" else "error", "dock", id="dock-end", body="p-3 flex flex-col gap-2", minimize=True) %}
+          {% call window("Résultats", "bin" if g.winner == "players" else "error", "dock", id="dock-end", body="win-body roomy stack", minimize=True) %}
             <p>
-            {%- if g.winner == "players" %}<b>{{ imposter.name }}</b> a été envoyé à la Corbeille : les joueurs gagnent !{% if g.guess %} (« {{ g.guess }} », raté.){% endif %}
-            {%- elif g.guess %}<b>{{ imposter.name }}</b> était démasqué, mais a deviné le mot : l'imposteur gagne !
-            {%- elif accused %}Vous avez accusé <b>{{ accused.name }}</b>… l'imposteur était <b>{{ imposter.name }}</b> !
-            {%- else %}Égalité : <b>{{ imposter.name }}</b>, l'imposteur, passe entre les gouttes !{% endif -%}
+            {%- if g.winner == "players" %}<b>{{ accused.name }}</b> a été envoyé à la Corbeille : les joueurs gagnent !{% if g.guess %} (« {{ g.guess }} », raté.){% endif %}
+            {%- elif g.guess %}<b>{{ accused.name }}</b> était démasqué, mais a deviné le mot : {{ "les imposteurs gagnent" if plural else "l'imposteur gagne" }} !
+            {%- elif accused %}Vous avez accusé <b>{{ accused.name }}</b>… innocent !
+            {%- else %}Égalité : {{ "les imposteurs passent" if plural else "l'imposteur passe" }} entre les gouttes !{% endif -%}
             </p>
-            <p>Le mot était <b class="text-title">{{ g.word }}</b>.</p>
-            <ul class="grid grid-cols-2 gap-x-2 bg-white sunken p-2">
+            <p>{{ "Les imposteurs" if plural else "L'imposteur" }} : <b class="alert">{{ names(imposters) }}</b>. Le mot était <b class="accent">{{ g.word }}</b>.</p>
+            <ul class="well results">
               {% for p in players %}
-              <li class="flex items-center gap-1 min-w-0 {{ 'text-alert' if p.id == g.imposter_id }}">
-                <span class="truncate">{{ p.name }}</span><span class="shrink-0">→ {{ by_id[p.vote_id].name if by_id.get(p.vote_id) else "—" }}</span>
+              <li class="row {{ 'alert' if p.imposter }}">
+                <span class="truncate">{{ p.name }}</span><span>→ {{ by_id[p.vote_id].name if by_id.get(p.vote_id) else "—" }}</span>
               </li>
               {% endfor %}
             </ul>
             {% if is_host %}
-              <button class="btn btn-main font-bold" hx-post="{{ url }}/again" {{ hx }}>Nouvelle manche</button>
+              <button class="btn btn-main" hx-post="{{ url }}/again" {{ hx }}>Nouvelle manche</button>
             {% else %}
-              <p class="flex items-center gap-2">{{ icon("hourglass", 1) }} {{ by_id[g.host_id].name }} peut relancer une manche.</p>
+              <p class="row">{{ icon("hourglass", 1) }} {{ by_id[g.host_id].name }} peut relancer une manche.</p>
             {% endif %}
           {% endcall %}
         {% endif %}
@@ -152,10 +168,10 @@
     </div>
 
     {# palette de Paint = les joueurs dans l'ordre de passage ; toucher un joueur masque ou montre ses traits #}
-    <div class="flex flex-wrap gap-x-2 pt-1">
+    <div class="palette">
       {% for p in players %}
-      <button type="button" class="layer {{ 'bg-title text-white' if drawer and p.id == drawer.id }}" data-layer="{{ p.id }}" aria-pressed="true" title="Masquer / montrer les traits de {{ p.name }}">
-        {{ swatch(p) }}<span class="truncate max-w-28">{{ p.name }}</span>{% if phase == "vote" and p.vote_id %}{{ icon("check", 2) }}{% endif %}
+      <button type="button" class="layer {{ 'is-drawing' if drawer and p.id == drawer.id }}" data-layer="{{ p.id }}" aria-pressed="true" title="Masquer / montrer les traits de {{ p.name }}">
+        {{ swatch(p) }}<span class="truncate">{{ p.name }}</span>{% if phase == "vote" and p.vote_id %}{{ icon("check", 2) }}{% endif %}
       </button>
       {% endfor %}
     </div>
@@ -166,7 +182,7 @@
       {% elif phase == "vote" %}
         <span class="grow">Votez !</span><span>{{ voted }}/{{ n }} votes</span>
       {% elif phase == "guess" %}
-        <span class="grow">Dernière chance de l'imposteur…</span>
+        <span class="grow">Dernière chance de {{ accused.name }}…</span>
       {% else %}
         <span class="grow">Touchez un joueur pour isoler ses traits</span>
       {% endif %}
@@ -174,27 +190,33 @@
   {% endcall %}
 
   {% if phase == "end" and g.winner == "imposter" %}
-  <div id="bsod" data-dialog hidden class="fixed inset-0 z-50 bg-bsod text-white grid place-items-center p-6 cursor-pointer" data-close>
-    <div class="max-w-lg flex flex-col gap-5">
-      <p class="text-center"><span class="bg-face text-bsod px-2 font-bold">inkpostor</span></p>
-      <p>Une erreur fatale 0E est survenue à 0028:C0FFEE01 dans VxD IMPOSTEUR(01). {{ "VOUS AVEZ" if am_imposter else imposter.name | upper ~ " A" }} échappé à toute détection.</p>
+  <div id="bsod" data-dialog hidden class="bsod" data-close>
+    <div class="bsod-text">
+      <p class="center"><span class="bsod-title">inkpostor</span></p>
+      <p>Une erreur fatale 0E est survenue à 0028:C0FFEE01 dans VxD IMPOSTEUR(0{{ imposters | length }}).
+        {% if am_imposter %}VOUS AVEZ{% else %}{{ names(imposters) | upper }} {{ "ONT" if plural else "A" }}{% endif %} échappé à toute détection.</p>
       <p>* Appuyez sur une touche pour continuer.<br>* Appuyez sur CTRL+ALT+SUPPR pour accuser quelqu'un d'autre. Vous perdrez toutes les informations non enregistrées.</p>
-      <p class="text-center">Appuyez sur une touche pour continuer <span class="blink">_</span></p>
+      <p class="center">Appuyez sur une touche pour continuer <span class="blink">_</span></p>
     </div>
   </div>
   {% endif %}
 
   {% if am_imposter %}
     {% call dialog("word", "Erreur", "error") %}
-      <p class="text-big font-bold">Vous êtes imposteur.</p>
-      <p class="mt-2">Thème : <b>{{ g.theme }}</b>. Fondez-vous dans le dessin sans vous faire repérer.</p>
+      <p class="big"><b>Vous êtes imposteur.</b></p>
+      <p>Thème : <b>{{ g.theme }}</b>. Fondez-vous dans le dessin sans vous faire repérer.</p>
+      {% if mystery %}<p>Combien êtes-vous ? Mystère : ne vous fiez à personne.</p>
+      {% elif plural %}<p>Vous êtes {{ imposters | length }} imposteurs, sans savoir qui sont les autres.</p>{% endif %}
       {{ ok() }}
     {% endcall %}
   {% else %}
     {% call dialog("word", "Information", "info") %}
       <p>Le mot secret est :</p>
-      <p class="text-huge font-bold text-title my-1 break-words">{{ g.word }}</p>
-      <p>Thème : <b>{{ g.theme }}</b>. L'imposteur ne le connaît pas : restez discrets.</p>
+      <p class="huge accent secret">{{ g.word }}</p>
+      <p>Thème : <b>{{ g.theme }}</b>.
+      {% if mystery %}Combien d'imposteurs ne le connaissent pas ? Mystère.
+      {% elif plural %}Les {{ imposters | length }} imposteurs ne le connaissent pas : restez discrets.
+      {% else %}L'imposteur ne le connaît pas : restez discrets.{% endif %}</p>
       {{ ok() }}
     {% endcall %}
   {% endif %}

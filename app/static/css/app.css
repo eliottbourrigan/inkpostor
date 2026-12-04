@@ -1,0 +1,291 @@
+/* inkpostor — Windows 98 / MS Paint, CSS pur (STACK.md §9).
+   Interface au double de la taille d'origine : 1 pixel 98 = 2 px. Couches : reset → tokens → base → layout →
+   components → utilities. Toutes les couleurs, tailles et reliefs viennent des tokens. */
+@layer reset, tokens, base, layout, components, utilities;
+
+/* MS Sans Serif pixelisée (98.css, CC BY-SA) : dessinée pour 11 px, affichée ×1,5 / ×2 / ×3 */
+@font-face { font-family: "MS Sans Serif"; src: url("../fonts/ms-sans-serif.woff2") format("woff2"); font-weight: 400; font-display: block; }
+@font-face { font-family: "MS Sans Serif"; src: url("../fonts/ms-sans-serif-bold.woff2") format("woff2"); font-weight: 700; font-display: block; }
+
+@layer reset {
+  *, ::before, ::after { box-sizing: border-box; margin: 0; padding: 0; border: 0 solid; }
+  h1, h2, p { font-size: inherit; font-weight: inherit; overflow-wrap: break-word; }
+  b { font-weight: 700; }
+  ol, ul { list-style: none; }
+  svg, canvas { display: block; }
+  button, input, select { font: inherit; color: inherit; background: transparent; border-radius: 0; }
+  a { color: inherit; text-decoration: inherit; }
+  [hidden] { display: none !important; }
+  summary { list-style: none; }
+  summary::-webkit-details-marker { display: none; }
+}
+
+@layer tokens {
+  :root {
+    /* palette système de Windows 98 */
+    --color-desk: #008080;
+    --color-face: #c0c0c0;
+    --color-light: #dfdfdf;
+    --color-shadow: #808080;
+    --color-ink: #000000;
+    --color-white: #ffffff;
+    --color-title: #000080;
+    --color-sky: #1084d0;
+    --color-alert: #e00000;
+    --color-gold: #ffff00;
+    --color-wood: #ffc890;
+    --color-bsod: #0000aa;
+    /* couleurs foncées des joueurs, lues aussi par le canevas (app.js) */
+    --color-p0: #000080;
+    --color-p1: #800000;
+    --color-p2: #006400;
+    --color-p3: #800080;
+    --color-p4: #007070;
+    --color-p5: #6b5a00;
+    --color-p6: #a03800;
+    --color-p7: #000000;
+
+    --font-ms: "MS Sans Serif", Tahoma, Arial, sans-serif;
+    --step-0: 16.5px; /* 11 px × 1,5 : net à l'écran, 16 px minimum pour éviter le zoom d'iOS */
+    --step-1: 22px;
+    --step-2: 33px;
+
+    --space-1: 4px;
+    --space-2: 8px;
+    --space-3: 12px;
+    --space-4: 16px;
+    --space-6: 24px;
+    --px: 2px; /* un pixel Windows 98 */
+    --tap: 44px;
+    --bar: 48px; /* barre des tâches */
+
+    /* reliefs : bouton levé, bouton enfoncé, champ creusé */
+    --bevel-out: inset -2px -2px var(--color-ink), inset 2px 2px var(--color-white),
+      inset -4px -4px var(--color-shadow), inset 4px 4px var(--color-light);
+    --bevel-in: inset -2px -2px var(--color-white), inset 2px 2px var(--color-shadow),
+      inset -4px -4px var(--color-light), inset 4px 4px var(--color-ink);
+    --sunken: inset -2px -2px var(--color-white), inset 2px 2px var(--color-shadow);
+    --drop: 4px 4px 0 var(--color-ink);
+    --checker: repeating-conic-gradient(var(--color-face) 0 25%, var(--color-white) 0 50%) 0 0 / 4px 4px;
+  }
+}
+
+@layer base {
+  html {
+    font-family: var(--font-ms);
+    font-size: var(--step-0);
+    line-height: 1.33;
+    color: var(--color-ink);
+    background: var(--color-desk);
+    -webkit-font-smoothing: none;
+    -webkit-tap-highlight-color: transparent;
+    overscroll-behavior: none;
+  }
+  ::selection { background: var(--color-title); color: var(--color-white); }
+  u { text-decoration-thickness: var(--px); text-underline-offset: var(--px); }
+}
+
+@layer layout {
+  /* une seule page plein écran, jamais de défilement */
+  .screen { height: 100svh; overflow: hidden; display: flex; flex-direction: column; }
+  .desk { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  .fill { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  .game { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  .row { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
+  .row.stretch { align-items: stretch; }
+  .stack { display: flex; flex-direction: column; gap: var(--space-2); }
+  .stack-m { display: flex; flex-direction: column; gap: var(--space-3); }
+  .grow { flex: 1; min-width: 0; }
+  .end { margin-left: auto; flex-shrink: 0; }
+  .center { text-align: center; }
+  @media (min-width: 48rem) {
+    .desk { padding: var(--space-6); }
+    .game { width: 880px; max-width: 100%; margin-inline: auto; }
+  }
+}
+
+@layer components {
+  /* ——— fenêtres ——— */
+  .win { background: var(--color-face); padding: 6px; box-shadow: var(--bevel-out); }
+  .win-float { margin: auto; width: calc(100% - var(--space-4)); max-width: 460px; box-shadow: var(--bevel-out), var(--drop); }
+  .win-narrow { max-width: 24rem; }
+  .win-full { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  .win-dialog { width: 100%; max-width: 24rem; box-shadow: var(--bevel-out), var(--drop); }
+  .win-body { padding: var(--space-2); }
+  .win-body.roomy { padding: var(--space-3); }
+  @media (min-width: 48rem) { .win-full { box-shadow: var(--bevel-out), var(--drop); } }
+
+  .titlebar {
+    display: flex; align-items: center; gap: var(--space-2); min-height: 36px; padding: 0 var(--px) 0 var(--space-2);
+    font-weight: 700; color: var(--color-white); user-select: none;
+    background: linear-gradient(90deg, var(--color-title), var(--color-sky));
+  }
+  .title-btns { margin-left: auto; display: flex; gap: var(--px); }
+  .title-btn {
+    display: grid; place-items: center; width: 36px; height: 32px; background: var(--color-face);
+    box-shadow: var(--bevel-out); color: var(--color-ink); font-weight: 700; cursor: pointer;
+  }
+  .title-btn:active { box-shadow: var(--bevel-in); }
+
+  .overlay { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; padding: var(--space-3); }
+  .message { display: flex; align-items: flex-start; gap: var(--space-4); }
+  .buttons { display: flex; justify-content: center; margin-top: var(--space-4); }
+  .buttons .btn { min-width: 112px; }
+
+  /* ——— boutons et champs ——— */
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2);
+    min-height: var(--tap); padding: 0 var(--space-4); background: var(--color-face); box-shadow: var(--bevel-out);
+    user-select: none; cursor: pointer;
+  }
+  .btn:active:not(:disabled), .btn[aria-pressed="true"] {
+    box-shadow: var(--bevel-in); padding: 3px 14px 0 18px;
+  }
+  .btn[aria-pressed="true"] { background: var(--checker); }
+  .btn:focus-visible { outline: var(--px) dotted var(--color-ink); outline-offset: -8px; }
+  .btn:disabled { color: var(--color-shadow); text-shadow: var(--px) var(--px) var(--color-white); cursor: default; }
+  .btn-main { font-weight: 700; box-shadow: 0 0 0 var(--px) var(--color-ink), var(--bevel-out); }
+
+  .label { display: flex; flex-direction: column; gap: var(--space-1); }
+  .field { width: 100%; min-height: var(--tap); padding: 0 var(--space-3); background: var(--color-white); box-shadow: var(--bevel-in); outline: none; }
+  .field:focus-visible { outline: var(--px) dotted var(--color-ink); outline-offset: -8px; }
+  .field-code { text-transform: uppercase; letter-spacing: 0.3em; font-size: var(--step-1); }
+  /* liste déroulante : champ blanc + bouton flèche de Windows 98 (dessiné par .combo::after) */
+  .combo { position: relative; flex: 1; display: flex; }
+  .combo::after {
+    content: "▼"; position: absolute; top: 4px; right: 4px; bottom: 4px; width: 32px; pointer-events: none;
+    display: grid; place-items: center; font-size: 10px; background: var(--color-face); box-shadow: var(--bevel-out);
+  }
+  .select { appearance: none; padding-right: 48px; cursor: pointer; }
+  .code-box {
+    display: grid; place-items: center; font-size: var(--step-2); font-weight: 700; letter-spacing: 0.25em;
+    color: var(--color-title); user-select: all;
+  }
+  .row .btn { flex-shrink: 0; }
+
+  .group {
+    position: relative; border: var(--px) solid var(--color-shadow); padding: var(--space-3); margin-top: var(--space-2);
+    box-shadow: var(--px) var(--px) var(--color-white), inset var(--px) var(--px) var(--color-white);
+  }
+  .group > legend { padding: 0 var(--space-1); margin-left: calc(-1 * var(--space-1)); background: var(--color-face); }
+
+  .well { background: var(--color-white); box-shadow: var(--sunken); padding: var(--space-1); }
+  .well.message { padding: var(--space-3); align-items: center; gap: var(--space-3); }
+  .list li { padding: 0 var(--space-2); min-height: 36px; }
+  .list .is-me { background: var(--color-title); color: var(--color-white); }
+  .results { display: grid; grid-template-columns: 1fr 1fr; column-gap: var(--space-2); padding: var(--space-2); }
+  .results li { gap: var(--space-1); }
+  .results li > :last-child { flex-shrink: 0; }
+
+  .hero { display: flex; align-items: center; gap: var(--space-4); padding: var(--space-1) 0; }
+  .logo-title { font-size: var(--step-2); font-weight: 700; color: var(--color-title); line-height: 1; margin-bottom: var(--space-1); }
+
+  .swatch {
+    display: inline-block; flex-shrink: 0; width: 20px; height: 20px; border: var(--px) solid var(--color-ink);
+    box-shadow: var(--px) var(--px) var(--color-white);
+  }
+  .p0 { background: var(--color-p0); } .p1 { background: var(--color-p1); }
+  .p2 { background: var(--color-p2); } .p3 { background: var(--color-p3); }
+  .p4 { background: var(--color-p4); } .p5 { background: var(--color-p5); }
+  .p6 { background: var(--color-p6); } .p7 { background: var(--color-p7); }
+
+  .statusbar { display: flex; gap: var(--space-1); padding-top: var(--space-1); }
+  .statusbar > * { box-shadow: var(--sunken); padding: var(--px) var(--space-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  /* barre de progression Windows 98 : blocs bleus séparés */
+  .progress { height: 28px; padding: var(--space-1); background: var(--color-white); box-shadow: var(--sunken); }
+  .blocks { height: 100%; background: repeating-linear-gradient(90deg, var(--color-title) 0 14px, transparent 14px 18px); }
+
+  /* ——— menus déroulants : Démarrer, et ceux de Paint (Fichier, Édition…) ——— */
+  .menubar { position: relative; z-index: 30; display: flex; user-select: none; }
+  .menu > summary { display: flex; align-items: center; padding: 0 var(--space-3); min-height: 36px; cursor: pointer; }
+  .menu[open] > summary { box-shadow: var(--sunken); }
+  .menu-list {
+    position: absolute; margin-top: var(--px); min-width: 256px; max-width: calc(100vw - var(--space-4));
+    background: var(--color-face); box-shadow: var(--bevel-out); padding: 5px; display: flex; flex-direction: column;
+  }
+  .menu-right { right: 0; }
+  .menu-list > * { display: flex; align-items: center; gap: var(--space-2); padding: 0 var(--space-6); min-height: var(--tap); text-align: left; cursor: pointer; }
+  .menu-list > :hover:not(:disabled, p) { background: var(--color-title); color: var(--color-white); }
+  .menu-list > :disabled { color: var(--color-shadow); text-shadow: var(--px) var(--px) var(--color-white); cursor: default; }
+  .menu-list > hr { min-height: 0; padding: 0; margin: var(--space-1) 0; border-top: var(--px) solid var(--color-shadow); border-bottom: var(--px) solid var(--color-white); }
+
+  /* ——— zone de travail de Paint : le canevas en haut à gauche, les boîtes par-dessus en bas ——— */
+  .workspace {
+    position: relative; flex: 1; min-height: 0; background: var(--color-shadow); box-shadow: var(--bevel-in);
+    padding: 6px; container-type: size;
+  }
+  .canvas {
+    background: var(--color-white); image-rendering: pixelated; touch-action: none;
+    width: min(100cqw, 100cqh); height: min(100cqw, 100cqh);
+  }
+  .canvas.can-draw { cursor: crosshair; }
+  @media (min-width: 48rem) { .canvas { width: min(100cqw, 100cqh, 480px); height: min(100cqw, 100cqh, 480px); } }
+  .dock { position: absolute; z-index: 20; left: 6px; right: 6px; bottom: 6px; box-shadow: var(--bevel-out), var(--drop); }
+  @media (min-width: 48rem) { .dock { left: auto; width: 400px; } }
+
+  .vote-grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-1); }
+  .vote { justify-content: flex-start; padding: 0 var(--space-2); min-width: 0; }
+  .tally { margin-left: auto; display: flex; gap: var(--px); }
+  .tally > span { width: 6px; height: 16px; background: var(--color-title); }
+
+  /* palette = joueurs = calques : un clic masque / montre les traits d'un joueur */
+  .palette { display: flex; flex-wrap: wrap; column-gap: var(--space-2); padding-top: var(--space-1); }
+  .layer { display: flex; align-items: center; gap: var(--space-1); padding: 0 var(--space-1); min-height: 32px; min-width: 0; cursor: pointer; }
+  .layer > .truncate { max-width: 112px; }
+  .layer.is-drawing { background: var(--color-title); color: var(--color-white); }
+  .layer[aria-pressed="false"] { color: var(--color-shadow); text-decoration: line-through; }
+  .layer[aria-pressed="false"] .swatch { background: var(--color-white); }
+
+  /* ——— barre des tâches et menu Démarrer ——— */
+  .taskbar {
+    position: relative; z-index: 30; display: flex; align-items: center; gap: var(--space-1);
+    height: var(--bar); padding: 0 var(--space-1) env(safe-area-inset-bottom); box-sizing: content-box;
+    background: var(--color-face); border-top: var(--px) solid var(--color-white);
+  }
+  .start-btn { font-weight: 700; min-height: 40px; padding: 0 var(--space-2); }
+  .start[open] > .start-btn { box-shadow: var(--bevel-in); }
+  .start-menu { position: absolute; bottom: var(--bar); left: 0; display: flex; padding: var(--space-1); min-width: 288px; }
+  .start-band { width: 36px; background: var(--color-shadow); display: flex; align-items: flex-end; justify-content: center; padding-bottom: var(--space-2); }
+  .start-band > span { writing-mode: vertical-rl; rotate: 180deg; color: var(--color-white); font-weight: 700; font-size: var(--step-1); white-space: nowrap; }
+  .start-band-light { color: var(--color-face); }
+  .start-list { position: static; box-shadow: none; flex: 1; padding: 0; margin: 0; }
+  .start-list > * { gap: var(--space-3); padding: 0 var(--space-3); min-height: var(--bar); }
+  .start-list > .start-note { padding: var(--space-2) var(--space-3); min-height: 0; border-top: var(--px) solid var(--color-shadow); cursor: default; }
+  .tasks { display: flex; gap: var(--space-1); flex: 1; min-width: 0; }
+  .task { min-height: 40px; padding: 0 var(--space-2); min-width: 0; max-width: 224px; justify-content: flex-start; }
+  .task.is-current { box-shadow: var(--bevel-in); background: var(--color-light); font-weight: 700; }
+  .clock { display: grid; place-items: center; height: 40px; padding: 0 var(--space-3); flex-shrink: 0; }
+
+  /* écran bleu quand les imposteurs gagnent */
+  .bsod { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: var(--space-6); background: var(--color-bsod); color: var(--color-white); cursor: pointer; }
+  .bsod-text { max-width: 32rem; display: flex; flex-direction: column; gap: 20px; }
+  .bsod-title { background: var(--color-face); color: var(--color-bsod); padding: 0 var(--space-2); font-weight: 700; }
+
+  .icon { flex-shrink: 0; }
+  .fill-ink { fill: var(--color-ink); } .fill-white { fill: var(--color-white); }
+  .fill-title { fill: var(--color-title); } .fill-sky { fill: var(--color-sky); }
+  .fill-face { fill: var(--color-face); } .fill-shadow { fill: var(--color-shadow); }
+  .fill-alert { fill: var(--color-alert); } .fill-gold { fill: var(--color-gold); }
+  .fill-wood { fill: var(--color-wood); }
+}
+
+@layer utilities {
+  .truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+  .sunken { box-shadow: var(--sunken); }
+  .big { font-size: var(--step-1); }
+  .huge { font-size: var(--step-2); font-weight: 700; }
+  .secret { margin: var(--space-1) 0; }
+  .accent { color: var(--color-title); }
+  .alert { color: var(--color-alert); }
+  .spaced { letter-spacing: 0.1em; }
+}
+
+@keyframes fill { from { width: 0; } to { width: 100%; } }
+@keyframes blink { 50% { opacity: 0; } }
+@keyframes flash { 50% { background: var(--color-shadow); } }
+@media (prefers-reduced-motion: no-preference) {
+  [data-wait] .blocks { animation: fill 2.2s steps(12) both; }
+  .blink { animation: blink 1s steps(1) infinite; }
+  .my-turn .titlebar { animation: flash 0.6s steps(1) 4; }
+}

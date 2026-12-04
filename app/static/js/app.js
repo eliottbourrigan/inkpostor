@@ -108,7 +108,7 @@
   const finish = async () => {
     if (!cur) return;
     const points = cur.slice(0, 2000);
-    cur = null; myTurn = false; canvas.classList.remove('cursor-crosshair');
+    cur = null; myTurn = false; canvas.classList.remove('can-draw');
     const r = await fetch(`/g/${code}/stroke`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ points }),
     }).catch(() => null);
@@ -124,7 +124,7 @@
     if (slot) { slot.append(canvas); canvas.hidden = false; }
     const was = myTurn;
     myTurn = d.myturn === '1';
-    canvas.classList.toggle('cursor-crosshair', myTurn);
+    canvas.classList.toggle('can-draw', myTurn);
     if (myTurn && !was) navigator.vibrate?.(120);
     document.title = (myTurn ? '✎ À toi ! — ' : '') + `${code} — inkpostor`;
     if (d.phase === 'draw' && !sessionStorage[`word-${code}-${d.round}`]) {
@@ -172,7 +172,7 @@
       if (!win) { minimized.delete(id); continue; }
       win.hidden = true;
       const b = document.createElement('button');
-      b.type = 'button'; b.className = 'btn min-h-10 px-2 min-w-0 justify-start'; b.dataset.task = id;
+      b.type = 'button'; b.className = 'btn task'; b.dataset.task = id;
       b.append(Object.assign(document.createElement('span'), { className: 'truncate', textContent: win.dataset.title }));
       taskbar.append(b);
     }

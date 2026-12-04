@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% from "macros.html" import window %}
+{% block title %}Erreur — {{ config.TITLE }}{% endblock %}
+{% block body %}
+{% call window("inkpostor", None, "win-float win-narrow", close="/", body="win-body roomy") %}
+  <div class="message">
+    {{ icon("error", 2) }}
+    <p class="grow">{{ message }}</p>
+  </div>
+  <div class="buttons"><a href="/" class="btn btn-main">OK</a></div>
+{% endcall %}
+{% endblock %}

@@ -2,37 +2,37 @@
 {% from "macros.html" import window %}
 {% block title %}{% if code %}Rejoindre {{ code }} — {% endif %}inkpostor{% endblock %}
 {% block body %}
-{% call window("inkpostor", "logo", "m-auto w-[calc(100%-16px)] max-w-[460px] shadow-[4px_4px_0_var(--color-ink)]", body="p-3 flex flex-col gap-3", help=True) %}
-  <div class="flex items-center gap-4 py-1">
+{% call window("inkpostor", "logo", "win-float", body="win-body roomy stack-m", help=True) %}
+  <div class="hero">
     {{ icon("logo", 5) }}
     <div>
-      <h1 class="text-huge font-bold text-title leading-none">inkpostor</h1>
-      <p class="mt-1">Un trait chacun.<br>Un imposteur parmi vous.</p>
+      <h1 class="logo-title">inkpostor</h1>
+      <p>Un trait chacun.<br>Des imposteurs parmi vous.</p>
     </div>
   </div>
 
   {% if error %}
-  <div role="alert" class="flex items-center gap-3 bg-white sunken p-3">{{ icon("error", 2) }}<p>{{ error }}</p></div>
+  <div role="alert" class="well message">{{ icon("error", 2) }}<p>{{ error }}</p></div>
   {% endif %}
 
-  <form method="post" action="{{ '/join' if code else '/create' }}" class="flex flex-col gap-3">
-    <label class="flex flex-col gap-1">
+  <form method="post" action="{{ '/join' if code else '/create' }}" class="stack-m">
+    <label class="label">
       <span><u>P</u>seudo :</span>
-      <input class="field" name="name" value="{{ name }}" maxlength="{{ game.NAME_MAX }}" autocomplete="nickname" required>
+      <input class="field" name="name" value="{{ pseudo }}" maxlength="{{ game.NAME_MAX }}" autocomplete="nickname" required>
     </label>
 
     {% if code %}
       <input type="hidden" name="code" value="{{ code }}">
-      <p class="flex items-center gap-2">{{ icon("info", 1) }} Tu rejoins la partie <b class="text-title tracking-widest">{{ code }}</b>.</p>
-      <button class="btn btn-main font-bold">Rejoindre la partie</button>
+      <p class="row">{{ icon("info", 1) }} Tu rejoins la partie <b class="accent spaced">{{ code }}</b>.</p>
+      <button class="btn btn-main">Rejoindre la partie</button>
       <a href="/" class="btn">Créer ma propre partie</a>
     {% else %}
-      <button class="btn btn-main font-bold">Créer une partie</button>
-      <fieldset class="group flex flex-col gap-2">
+      <button class="btn btn-main">Créer une partie</button>
+      <fieldset class="group stack">
         <legend>Rejoindre une partie</legend>
-        <label class="flex flex-col gap-1">
+        <label class="label">
           <span><u>C</u>ode de la partie :</span>
-          <input class="field uppercase tracking-[0.3em] text-big" name="code" maxlength="{{ game.CODE_LEN }}" placeholder="ABC234"
+          <input class="field field-code" name="code" maxlength="{{ game.CODE_LEN }}" placeholder="ABC234"
                  autocapitalize="characters" autocomplete="off" spellcheck="false">
         </label>
         <button class="btn" formaction="/join">Rejoindre</button>
